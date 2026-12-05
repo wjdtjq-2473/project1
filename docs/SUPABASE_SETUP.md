@@ -31,11 +31,14 @@ StockPilot의 모든 고객 데이터가 여기에 저장됩니다. 무료 요�
    - Redirect URLs에 `http://localhost:3000/auth/confirm`을 추가합니다.
 2. **비밀번호 정책** (Providers → Email 또는 Auth Settings)
    - Minimum password length: `8`
-3. **이메일 템플릿** (Emails → Templates). 권장 설정입니다. 다른 기기에서 메일을 열어도 인증이 됩니다.
-   - **Confirm signup**의 링크 부분을 다음으로 바꿉니다.
-     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/dashboard`
-   - **Reset password**의 링크 부분을 다음으로 바꿉니다.
-     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`
+3. **이메일 템플릿**: **지금은 건너뜁니다.**
+   - Supabase 기본 메일 발송을 쓰는 동안에는 템플릿 수정이 막혀 있습니다
+     ("Set up custom SMTP to edit the source").
+   - 기본 템플릿으로도 앱이 동작합니다. 단, **가입한 브라우저에서** 메일 링크를 열어야 합니다.
+   - PHASE 8(배포)에서 Custom SMTP와 도메인을 연결한 뒤 아래처럼 바꿉니다
+     (다른 기기에서 메일을 열어도 인증되도록).
+     - Confirm signup 링크: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/dashboard`
+     - Reset password 링크: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`
 
 > 참고: Supabase 기본 메일 발송은 **시간당 발송 수가 매우 적습니다.** 테스트에는 충분하지만,
 > 실제 고객을 받기 전에는 **Custom SMTP**(예: Resend, AWS SES)를 꼭 연결해야 합니다.
