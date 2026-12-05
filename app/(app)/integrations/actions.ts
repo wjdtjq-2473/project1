@@ -26,7 +26,9 @@ async function guarded(label: string, fn: () => Promise<FormState>): Promise<For
   try {
     return await fn();
   } catch (err) {
-    console.error(`[integrations] ${label} failed`, err instanceof Error ? err.name : "unknown");
+    // Log only our own error codes (e.g. "INTEGRATION_LOAD_FAILED:42501"), never free text.
+    const code = err instanceof Error && /^[A-Z_]+(:[A-Za-z0-9_]+)?$/.test(err.message) ? err.message : err instanceof Error ? err.name : "unknown";
+    console.error(`[integrations] ${label} failed`, code);
     return { status: "error", message: GENERIC_ERROR };
   }
 }
