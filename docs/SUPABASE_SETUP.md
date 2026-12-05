@@ -1,0 +1,66 @@
+# Supabase 설정 가이드 (초보자용)
+
+Supabase는 **데이터베이스 + 회원 로그인**을 한 번에 제공하는 서비스입니다.
+StockPilot의 모든 고객 데이터가 여기에 저장됩니다. 무료 요금제로 시작할 수 있습니다.
+
+> 화면의 메뉴 이름은 Supabase 업데이트에 따라 조금 다를 수 있습니다. 비슷한 이름을 찾아 주세요.
+
+## 1단계. 프로젝트 만들기
+1. https://supabase.com 에 접속해 **Start your project**를 누르고 GitHub 계정이나 이메일로 가입합니다.
+2. **New project**를 누릅니다.
+3. 다음과 같이 입력합니다.
+   - Project name: `stockpilot`
+   - Database Password: **Generate a password**로 강력한 비밀번호를 만들고, 비밀번호 관리자 같은 안전한 곳에 저장합니다.
+   - Region: **Northeast Asia (Seoul)**. 한국 고객에게 가장 빠릅니다.
+4. **Create new project**를 누르고 1~2분 기다립니다.
+
+## 2단계. 데이터베이스 테이블 만들기
+1. 왼쪽 메뉴에서 **SQL Editor**를 엽니다.
+2. **New query**를 누릅니다.
+3. 저장소의 `supabase/migrations/20261205000001_init.sql` 파일 내용을 **전부** 복사해서 붙여넣습니다.
+4. **Run**을 누릅니다. "Success"가 나오면 성공입니다.
+5. 왼쪽 **Table Editor**에서 `products`, `orders` 같은 테이블이 생겼는지 확인합니다.
+
+> ⚠️ `supabase/tests/supabase-stub.sql`은 테스트 전용 파일입니다. 실제 Supabase에서는 **절대 실행하지 마세요.**
+
+## 3단계. 로그인 설정
+**Authentication** 메뉴에서 설정합니다.
+
+1. **URL Configuration**
+   - Site URL: `http://localhost:3000` (배포 후에는 실제 주소로 바꿉니다)
+   - Redirect URLs에 `http://localhost:3000/auth/confirm`을 추가합니다.
+2. **비밀번호 정책** (Providers → Email 또는 Auth Settings)
+   - Minimum password length: `8`
+3. **이메일 템플릿** (Emails → Templates). 권장 설정입니다. 다른 기기에서 메일을 열어도 인증이 됩니다.
+   - **Confirm signup**의 링크 부분을 다음으로 바꿉니다.
+     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/dashboard`
+   - **Reset password**의 링크 부분을 다음으로 바꿉니다.
+     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`
+
+> 참고: Supabase 기본 메일 발송은 **시간당 발송 수가 매우 적습니다.** 테스트에는 충분하지만,
+> 실제 고객을 받기 전에는 **Custom SMTP**(예: Resend, AWS SES)를 꼭 연결해야 합니다.
+
+## 4단계. 키 복사하기
+**Project Settings → API Keys**(또는 Data API)에서 다음 두 값을 복사합니다.
+- **Project URL**: `https://xxxx.supabase.co`
+- **Publishable key**: `sb_publishable_...`로 시작하는 키
+
+> 🔒 **Secret key**(`sb_secret_...`)는 지금 단계에서는 필요 없습니다. 이 키는 관리자 열쇠라서
+> 채팅, 깃허브, 스크린샷 어디에도 올리면 안 됩니다.
+
+## 5단계. 내 컴퓨터에서 실행하기
+1. 프로젝트 폴더에서 `.env.example`을 복사해 `.env.local` 파일을 만듭니다.
+2. 4단계에서 복사한 값을 붙여넣습니다.
+3. 터미널에서 다음 명령을 실행합니다.
+   ```bash
+   npm install
+   npm run dev
+   ```
+4. 브라우저에서 http://localhost:3000 을 엽니다.
+
+## 6단계. 직접 확인해 보기
+- [ ] 회원가입 → 인증 메일 수신 → 링크 클릭 → 대시보드 이동
+- [ ] 로그아웃 → 다시 로그인
+- [ ] 설정에서 사업자명 저장
+- [ ] 비밀번호 찾기 → 메일 링크 → 새 비밀번호 설정
+- [ ] 로그아웃 상태에서 `/dashboard` 접속 시 로그인 화면으로 이동
