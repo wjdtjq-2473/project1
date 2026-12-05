@@ -77,7 +77,7 @@ StockPilot의 모든 고객 데이터가 여기에 저장됩니다. 무료 요�
 | `20261205000001_init.sql` | PHASE 2 | ✅ 실행함 |
 | `20261206000001_products_phase3.sql` | PHASE 3 (상품 관리) | ✅ 실행함 |
 
-| `20261207000001_service_role_grants.sql` | PHASE 4 (서버 권한 추가) | ⬜ 실행 필요 |
+| `20261207000001_service_role_grants.sql` | PHASE 4 (서버 권한 추가) | ✅ 실행함 |
 
 > PHASE 4는 위 마이그레이션과 아래 "서버 전용 키 넣기"가 모두 필요합니다.
 > 키 점검: `node scripts/check-server-keys.mjs` (키 값은 출력하지 않음)
