@@ -22,7 +22,10 @@ say(env.COUPANG_MODE === "mock", "COUPANG_MODE=mock");
 
 if (url && secret) {
   try {
-    const res = await fetch(`${url}/rest/v1/integrations?select=id&limit=1`, { headers: { apikey: secret } });
+    const res = await fetch(`${url}/rest/v1/integrations?select=id&limit=1`, {
+      // New sb_secret_ keys go only in "apikey"; legacy JWT keys also need Authorization.
+      headers: secret.startsWith("sb_") ? { apikey: secret } : { apikey: secret, Authorization: `Bearer ${secret}` },
+    });
     let code = "";
     try {
       code = (await res.json())?.code ?? "";

@@ -19,7 +19,7 @@ alter role supabase_auth_admin set search_path = auth;
 grant create on database current_database_placeholder to supabase_auth_admin;
 
 grant usage on schema public to anon, authenticated, service_role;
--- Same defaults as hosted Supabase: new public tables are granted to all API roles.
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+-- Mirrors a Supabase project where service_role gets NO automatic table privileges.
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on functions to anon, authenticated;
+alter default privileges in schema public grant all on sequences to anon, authenticated;

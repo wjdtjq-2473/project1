@@ -39,6 +39,5 @@ $$;
 
 grant execute on function auth.jwt(), auth.uid() to anon, authenticated, service_role;
 
--- Supabase grants table privileges to service_role by default.
-alter default privileges in schema public grant all on tables to service_role;
-alter default privileges in schema public grant all on functions to service_role;
+-- Some Supabase projects do NOT grant service_role privileges on new tables
+-- automatically, so the stub doesn't either: migrations must grant explicitly.
