@@ -75,6 +75,22 @@ StockPilot의 모든 고객 데이터가 여기에 저장됩니다. 무료 요�
 | 파일 | 추가된 단계 | 실행 여부 |
 |---|---|---|
 | `20261205000001_init.sql` | PHASE 2 | ✅ 실행함 |
-| `20261206000001_products_phase3.sql` | PHASE 3 (상품 관리) | ⬜ 실행 필요 |
+| `20261206000001_products_phase3.sql` | PHASE 3 (상품 관리) | ✅ 실행함 |
+
+> PHASE 4(쿠팡 Mock 연동)는 새 마이그레이션이 **없습니다.** 대신 아래 "서버 전용 키 넣기"가 필요합니다.
 
 > 코드를 받은 뒤(`git pull`) 앱이 "재고 상태" 관련 오류를 내면 이 파일을 아직 실행하지 않은 것입니다.
+
+## PHASE 4: 서버 전용 키 넣기 (쿠팡 연동용)
+쿠팡 연동은 서버만 쓰는 키 2개가 필요합니다. **두 키 모두 `.env.local`에만 넣고, 채팅·스크린샷·깃허브에는 절대 올리지 마세요.**
+
+1. **SUPABASE_SECRET_KEY**: Supabase → Project Settings → API Keys → **Secret keys**의 `sb_secret_...` 값
+   (Reveal을 눌러 복사). 이 키는 모든 보안 규칙을 통과하는 관리자 키라서 서버 코드에서만 씁니다.
+2. **CREDENTIALS_ENCRYPTION_KEY**: 쿠팡 키를 암호화하는 열쇠입니다. 명령 프롬프트(cmd)에서 아래를 실행해 나온 값을 씁니다.
+   ```
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   ```
+   이 값을 바꾸거나 잃어버리면 저장된 쿠팡 키를 읽을 수 없어서, 쿠팡 키를 다시 입력해야 합니다.
+3. **COUPANG_MODE=mock** (테스트 데이터 모드)
+
+`.env.local`을 저장한 뒤에는 `npm run dev`를 **껐다가 다시 켜야** 적용됩니다 (Ctrl + C → `npm run dev`).

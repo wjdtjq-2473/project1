@@ -7,15 +7,27 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireUser } from "@/lib/auth/session";
 import { getMyPlan } from "@/lib/data/account";
+import { getCoupangItem } from "@/lib/data/integrations";
 import { countProducts } from "@/lib/data/products";
 import { formatNumber } from "@/lib/format";
+import { uuidSchema } from "@/lib/integrations/validation";
+import { firstValues } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "상품 추가" };
 
-export default async function NewProductPage() {
+export default async function NewProductPage(props: PageProps<"/products/new">) {
   const user = await requireUser("/products/new");
-  const [plan, count] = await Promise.all([getMyPlan(user.id), countProducts(user.id)]);
+  const sp = firstValues(await props.searchParams);
+  const coupangItemId = uuidSchema.safeParse(sp.coupangItem).success ? sp.coupangItem! : null;
+
+  const [plan, count, coupangItem] = await Promise.all([
+    getMyPlan(user.id),
+    countProducts(user.id),
+    coupangItemId ? getCoupangItem(user.id, coupangItemId) : Promise.resolve(null),
+  ]);
   const atLimit = plan ? count >= plan.max_products : false;
+  // Only an unlinked option can be used as a starting point.
+  const source = coupangItem && !coupangItem.product_id ? coupangItem : null;
 
   return (
     <div className="max-w-3xl">
@@ -28,9 +40,26 @@ export default async function NewProductPage() {
           <ButtonLink href="/billing">요금제 보기</ButtonLink>
         </div>
       ) : (
-        <Card>
-          <ProductForm action={createProductAction} cancelHref="/products" />
-        </Card>
+        <div className="space-y-4">
+          {source && (
+            <Alert tone="info">
+              쿠팡 옵션 <span className="font-mono">{source.vendor_item_id}</span>의 정보로 채웠습니다. 등록하면 이 옵션과 자동으로 연결됩니다.
+              {source.data_source === "mock" && " (테스트 데이터)"}
+            </Alert>
+          )}
+          {coupangItem && !source && (
+            <Alert tone="info">이 쿠팡 옵션은 이미 다른 상품과 연결되어 있어, 일반 상품 등록으로 진행합니다.</Alert>
+          )}
+          <Card>
+            <ProductForm
+              action={createProductAction}
+              cancelHref={source ? `/integrations/items/${source.id}` : "/products"}
+              prefill={
+                source ? { coupangItemId: source.id, name: source.item_name ?? "", optionName: source.option_name } : undefined
+              }
+            />
+          </Card>
+        </div>
       )}
     </div>
   );

@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Boxes, ClipboardList, Package, PackageX } from "lucide-react";
+import { Boxes, ClipboardList, Package, PackageX } from "lucide-react";
 import type { ReactNode } from "react";
 import { MovementList } from "@/components/products/movement-list";
 import { StockBadge } from "@/components/products/stock-badge";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
 import { getMyPlan, getMyProfile } from "@/lib/data/account";
+import { getMyIntegration } from "@/lib/data/integrations";
 import { getDashboardSummary, listStockMovements } from "@/lib/data/products";
-import { formatNumber } from "@/lib/format";
+import { formatDateTime, formatNumber } from "@/lib/format";
+import { INTEGRATION_STATUS } from "@/lib/integrations/types";
 import { firstValues } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "대시보드" };
@@ -35,13 +38,15 @@ function Pending({ children }: { children: ReactNode }) {
 
 export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const user = await requireUser("/dashboard");
-  const [profile, plan, summary, movements, sp] = await Promise.all([
+  const [profile, plan, summary, movements, integration, sp] = await Promise.all([
     getMyProfile(user.id),
     getMyPlan(user.id),
     getDashboardSummary(user.id),
     listStockMovements(user.id, { limit: 8 }),
+    getMyIntegration(user.id),
     props.searchParams.then(firstValues),
   ]);
+  const coupangStatus = INTEGRATION_STATUS[integration?.status ?? "disconnected"];
 
   return (
     <div className="space-y-6">
@@ -116,14 +121,22 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
         <Card title="최근 재고 변동">
           <MovementList movements={movements} showProduct />
         </Card>
-        <Card title="쿠팡 연동 상태">
+        <Card
+          title="쿠팡 연동 상태"
+          actions={
+            <Link href="/integrations" className="text-sm font-medium text-brand-600 hover:underline">
+              관리
+            </Link>
+          }
+        >
           <div className="space-y-2 text-sm">
-            <p className="flex items-center gap-2 text-navy-700">
-              <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden />
-              연결되지 않음
+            <p className="flex flex-wrap items-center gap-2">
+              <Badge tone={coupangStatus.tone}>{coupangStatus.label}</Badge>
+              {integration?.mode === "mock" && <Badge tone="amber">테스트(Mock) 모드</Badge>}
             </p>
-            <p className="text-navy-500">최근 동기화: 없음</p>
-            <p className="text-navy-500">쿠팡 연동과 주문 내역 기능은 준비 중입니다.</p>
+            <p className="text-navy-500">최근 동기화: {integration?.last_synced_at ? formatDateTime(integration.last_synced_at) : "없음"}</p>
+            {integration?.last_error && <p className="text-red-700">{integration.last_error}</p>}
+            <p className="text-navy-500">주문 수집은 다음 단계에서 제공됩니다.</p>
           </div>
         </Card>
       </div>

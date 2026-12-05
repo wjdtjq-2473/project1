@@ -15,10 +15,13 @@ export function ProductForm({
   action,
   product,
   cancelHref,
+  prefill,
 }: {
   action: Action;
   product?: Product;
   cancelHref: string;
+  /** New product created from a synced Coupang option (linked after saving). */
+  prefill?: { coupangItemId: string; name: string; optionName: string | null };
 }) {
   const [state, formAction] = useActionState(action, initialFormState);
   const v = state.values;
@@ -30,11 +33,12 @@ export function ProductForm({
   return (
     <form action={formAction} className="space-y-6" noValidate>
       {state.message && <Alert tone="error">{state.message}</Alert>}
+      {prefill && <input type="hidden" name="coupangItemId" value={prefill.coupangItemId} />}
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-sm font-semibold text-navy-500">기본 정보</legend>
         <div className="sm:col-span-2">
-          <Field label="상품명" name="name" required maxLength={200} defaultValue={val("name", product?.name)} error={e.name} />
+          <Field label="상품명" name="name" required maxLength={200} defaultValue={val("name", product?.name ?? prefill?.name)} error={e.name} />
         </div>
         <Field
           label="내부 SKU"
@@ -50,7 +54,7 @@ export function ProductForm({
           label="옵션명 (선택)"
           name="optionName"
           maxLength={200}
-          defaultValue={val("optionName", product?.option_name)}
+          defaultValue={val("optionName", product?.option_name ?? prefill?.optionName)}
           error={e.optionName}
           hint="예: 블랙 / M"
         />

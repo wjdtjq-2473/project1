@@ -21,6 +21,8 @@ export const metadata: Metadata = { title: "상품 상세" };
 
 const NOTICES: Record<string, string> = {
   created: "상품을 등록했습니다.",
+  created_linked: "상품을 등록하고 쿠팡 옵션과 연결했습니다.",
+  created_unlinked: "상품을 등록했습니다. 쿠팡 옵션은 이미 다른 상품과 연결되어 있어 연결하지 않았습니다. 쿠팡 연동 화면에서 확인해 주세요.",
   updated: "변경 내용을 저장했습니다.",
 };
 
@@ -113,7 +115,11 @@ export default async function ProductDetailPage(props: PageProps<"/products/[id]
           <Card title="쿠팡 연결">
             {coupangItems.length === 0 ? (
               <p className="text-sm text-navy-500">
-                연결된 쿠팡 옵션이 없습니다. 쿠팡 연동 기능(준비 중)이 제공되면 옵션 ID(vendorItemId)로 연결할 수 있습니다.
+                연결된 쿠팡 옵션이 없습니다.{" "}
+                <Link href="/integrations?link=unlinked" className="font-medium text-brand-700 hover:underline">
+                  쿠팡 연동
+                </Link>
+                에서 옵션 ID(vendorItemId) 기준으로 연결할 수 있습니다.
               </p>
             ) : (
               <ul className="space-y-2 text-sm">
@@ -123,7 +129,13 @@ export default async function ProductDetailPage(props: PageProps<"/products/[id]
                       <span className="font-mono">{c.vendor_item_id}</span>
                       {c.data_source === "mock" && <Badge tone="amber">테스트 데이터</Badge>}
                     </div>
-                    <p className="text-navy-500">{c.item_name ?? "-"}</p>
+                    <p className="text-navy-500">
+                      {c.item_name ?? "-"}
+                      {c.option_name ? ` · ${c.option_name}` : ""}
+                    </p>
+                    <Link href={`/integrations/items/${c.id}`} className="text-xs font-medium text-brand-700 hover:underline">
+                      연결 관리
+                    </Link>
                   </li>
                 ))}
               </ul>

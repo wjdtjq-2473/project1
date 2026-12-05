@@ -43,6 +43,12 @@ const productBase = z.object({
 
 export const createProductSchema = productBase.extend({
   initialStock: intField("초기 재고", 0, MAX_STOCK),
+  // Set when the product is created from a synced Coupang option.
+  coupangItemId: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : undefined))
+    .pipe(z.uuid("쿠팡 옵션 정보가 올바르지 않습니다.").optional()),
 });
 
 export const updateProductSchema = productBase;

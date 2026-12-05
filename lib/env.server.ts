@@ -1,0 +1,47 @@
+import "server-only";
+import { ConfigError, getSupabasePublicEnv } from "@/lib/env";
+
+/**
+ * Server-only secrets. This module can never be bundled for the browser
+ * (`server-only` fails the build if a Client Component imports it).
+ * Never log the values returned here.
+ */
+
+export function getSupabaseSecretKey() {
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!key) {
+    throw new ConfigError("SUPABASE_SECRET_KEY가 설정되지 않았습니다. .env.local에 서버 전용 Secret key를 입력하세요.");
+  }
+  return { url: getSupabasePublicEnv().url, secretKey: key };
+}
+
+/** 32-byte AES key, given base64-encoded in CREDENTIALS_ENCRYPTION_KEY. */
+export function getCredentialsEncryptionKey(): { key: Buffer; version: number } {
+  const raw = process.env.CREDENTIALS_ENCRYPTION_KEY;
+  if (!raw) {
+    throw new ConfigError("CREDENTIALS_ENCRYPTION_KEY가 설정되지 않았습니다. .env.local에 암호화 키를 입력하세요.");
+  }
+  const key = Buffer.from(raw, "base64");
+  if (key.length !== 32) {
+    throw new ConfigError("CREDENTIALS_ENCRYPTION_KEY는 base64로 인코딩된 32바이트 값이어야 합니다.");
+  }
+  return { key, version: 1 };
+}
+
+export type CoupangMode = "mock" | "live";
+
+/** Anything other than an explicit "live" runs in mock (test data) mode. */
+export function getCoupangMode(): CoupangMode {
+  return process.env.COUPANG_MODE === "live" ? "live" : "mock";
+}
+
+/** True when the server has what the Coupang integration needs. */
+export function isIntegrationConfigured() {
+  try {
+    getSupabaseSecretKey();
+    getCredentialsEncryptionKey();
+    return true;
+  } catch {
+    return false;
+  }
+}

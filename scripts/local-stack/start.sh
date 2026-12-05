@@ -45,3 +45,5 @@ sleep 2
 eval "$(JWT_SECRET="$SECRET" node "$HERE/make-keys.mjs")"
 echo "NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321"
 echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
+# Local-only service key (signed with the dev JWT secret above, not a real key).
+echo "SUPABASE_SECRET_KEY=$SERVICE_ROLE_KEY"

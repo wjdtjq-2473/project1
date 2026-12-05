@@ -71,8 +71,28 @@ export async function createProductAction(_prev: FormState, formData: FormData):
     return { status: "error", message: GENERIC_ERROR, values };
   }
 
+  // Created from a Coupang option: link it. Only an option that is still
+  // unlinked is updated, and RLS limits this to the user's own rows.
+  let notice = "created";
+  if (d.coupangItemId) {
+    const { data: linked, error: linkError } = await supabase
+      .from("coupang_items")
+      .update({ product_id: data.id })
+      .eq("id", d.coupangItemId)
+      .eq("user_id", user.id)
+      .is("product_id", null)
+      .select("id");
+    if (linkError || !linked || linked.length !== 1) {
+      if (linkError) console.error("[products] coupang link failed", linkError.code);
+      notice = "created_unlinked";
+    } else {
+      notice = "created_linked";
+      revalidatePath("/integrations");
+    }
+  }
+
   revalidateProductViews();
-  redirect(`/products/${data.id}?notice=created`);
+  redirect(`/products/${data.id}?notice=${notice}`);
 }
 
 export async function updateProductAction(

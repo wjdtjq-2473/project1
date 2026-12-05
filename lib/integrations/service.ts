@@ -1,0 +1,262 @@
+import "server-only";
+import { getCoupangProvider } from "@/lib/coupang/provider";
+import { COUPANG_MESSAGES, CoupangError } from "@/lib/coupang/errors";
+import type { CoupangCredentials } from "@/lib/coupang/types";
+import { credentialContext, decryptSecret, encryptSecret } from "@/lib/crypto/credentials";
+import { isUniqueViolation } from "@/lib/db-errors";
+import { type CoupangMode, getCoupangMode, getCredentialsEncryptionKey } from "@/lib/env.server";
+import type { ConnectionInput } from "@/lib/integrations/validation";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/**
+ * Coupang integration service. Runs ONLY on the server.
+ *
+ * Every function takes the userId of the signed-in user (from requireUser()).
+ * The admin client bypasses RLS, so each query below filters by that userId.
+ * Credentials are decrypted only in memory, only here, and never logged or
+ * returned to callers.
+ */
+
+export type ServiceResult = { ok: true; message: string } | { ok: false; message: string };
+
+type Status = "disconnected" | "checking" | "connected" | "auth_error" | "api_error";
+
+const PROVIDER = "coupang";
+const STALE_SYNC_MINUTES = 10;
+const UPSERT_CHUNK = 500;
+
+const MSG = {
+  generic: "처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+  notConnected: "먼저 쿠팡 계정을 연결해 주세요.",
+  keysRequired: "처음 연결할 때는 Access Key와 Secret Key를 모두 입력해 주세요.",
+  modeChanged: "연동 방식(테스트/실제)이 바뀌었습니다. 키를 다시 입력해 연결해 주세요.",
+  keyUnreadable: "저장된 키를 읽을 수 없습니다. 키를 다시 입력해 연결해 주세요.",
+  syncRunning: "이미 상품 동기화가 진행 중입니다. 잠시 후 다시 확인해 주세요.",
+  connected: "쿠팡 연결에 성공했습니다.",
+  disconnected: "쿠팡 연결을 해제했습니다. 저장된 키는 삭제되었습니다.",
+};
+
+type IntegrationRow = {
+  id: string;
+  mode: CoupangMode;
+  status: Status;
+  vendor_id: string | null;
+  access_key_encrypted: string | null;
+  secret_key_encrypted: string | null;
+};
+
+async function loadIntegration(userId: string): Promise<IntegrationRow | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("integrations")
+    .select("id, mode, status, vendor_id, access_key_encrypted, secret_key_encrypted")
+    .eq("user_id", userId)
+    .eq("provider", PROVIDER)
+    .maybeSingle();
+  if (error) throw new Error(`INTEGRATION_LOAD_FAILED:${error.code}`);
+  return data as IntegrationRow | null;
+}
+
+function decryptCredentials(userId: string, row: IntegrationRow): CoupangCredentials | null {
+  if (!row.vendor_id || !row.access_key_encrypted || !row.secret_key_encrypted) return null;
+  const { key } = getCredentialsEncryptionKey();
+  try {
+    return {
+      vendorId: row.vendor_id,
+      accessKey: decryptSecret(row.access_key_encrypted, key, credentialContext(userId, "access_key")),
+      secretKey: decryptSecret(row.secret_key_encrypted, key, credentialContext(userId, "secret_key")),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function statusForError(err: unknown): { status: Status; message: string } {
+  if (err instanceof CoupangError) {
+    return { status: err.kind === "auth" ? "auth_error" : "api_error", message: err.message };
+  }
+  return { status: "api_error", message: COUPANG_MESSAGES.api };
+}
+
+async function setStatus(userId: string, status: Status, lastError: string | null, extra: Record<string, unknown> = {}) {
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("integrations")
+    .update({ status, last_error: lastError, ...extra })
+    .eq("user_id", userId)
+    .eq("provider", PROVIDER);
+  if (error) throw new Error(`INTEGRATION_UPDATE_FAILED:${error.code}`);
+}
+
+async function runConnectionTest(userId: string, mode: CoupangMode, credentials: CoupangCredentials): Promise<ServiceResult> {
+  const testedAt = new Date().toISOString();
+  try {
+    await getCoupangProvider(mode).testConnection(credentials);
+  } catch (err) {
+    const { status, message } = statusForError(err);
+    await setStatus(userId, status, message, { last_tested_at: testedAt });
+    return { ok: false, message };
+  }
+  await setStatus(userId, "connected", null, { last_tested_at: testedAt });
+  return { ok: true, message: MSG.connected };
+}
+
+/** Saves (encrypted) credentials, then tests them. Blank keys keep the saved ones. */
+export async function saveAndTestConnection(userId: string, input: ConnectionInput): Promise<ServiceResult> {
+  const mode = getCoupangMode();
+  const existing = await loadIntegration(userId);
+  const replacingKeys = input.accessKey !== "" && input.secretKey !== "";
+
+  let credentials: CoupangCredentials | null;
+  const row: Record<string, unknown> = {
+    user_id: userId,
+    provider: PROVIDER,
+    mode,
+    vendor_id: input.vendorId,
+    status: "checking",
+    last_error: null,
+  };
+
+  if (replacingKeys) {
+    const { key, version } = getCredentialsEncryptionKey();
+    row.access_key_encrypted = encryptSecret(input.accessKey, key, version, credentialContext(userId, "access_key"));
+    row.secret_key_encrypted = encryptSecret(input.secretKey, key, version, credentialContext(userId, "secret_key"));
+    row.encryption_key_version = version;
+    credentials = { vendorId: input.vendorId, accessKey: input.accessKey, secretKey: input.secretKey };
+  } else {
+    if (!existing?.access_key_encrypted || !existing.secret_key_encrypted) return { ok: false, message: MSG.keysRequired };
+    if (existing.mode !== mode) return { ok: false, message: MSG.modeChanged };
+    const saved = decryptCredentials(userId, existing);
+    if (!saved) return { ok: false, message: MSG.keyUnreadable };
+    credentials = { ...saved, vendorId: input.vendorId };
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin.from("integrations").upsert(row, { onConflict: "user_id,provider" });
+  if (error) {
+    console.error("[integrations] save failed", error.code);
+    return { ok: false, message: MSG.generic };
+  }
+  return runConnectionTest(userId, mode, credentials);
+}
+
+/** Re-tests the saved credentials. */
+export async function retestConnection(userId: string): Promise<ServiceResult> {
+  const existing = await loadIntegration(userId);
+  if (!existing || existing.status === "disconnected") return { ok: false, message: MSG.notConnected };
+  if (existing.mode !== getCoupangMode()) return { ok: false, message: MSG.modeChanged };
+  const credentials = decryptCredentials(userId, existing);
+  if (!credentials) return { ok: false, message: MSG.keyUnreadable };
+  await setStatus(userId, "checking", null);
+  return runConnectionTest(userId, existing.mode, credentials);
+}
+
+/** Deletes the stored keys. Synced Coupang items and their links are kept. */
+export async function disconnect(userId: string): Promise<ServiceResult> {
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("integrations")
+    .update({
+      status: "disconnected",
+      access_key_encrypted: null,
+      secret_key_encrypted: null,
+      encryption_key_version: null,
+      last_error: null,
+    })
+    .eq("user_id", userId)
+    .eq("provider", PROVIDER);
+  if (error) {
+    console.error("[integrations] disconnect failed", error.code);
+    return { ok: false, message: MSG.generic };
+  }
+  return { ok: true, message: MSG.disconnected };
+}
+
+/**
+ * Pulls the seller's options from the provider and upserts them into
+ * coupang_items keyed by (user, data source, vendorItemId).
+ * Existing links to products are never changed by a sync, and nothing is
+ * linked automatically (product names are never used for matching).
+ */
+export async function syncProducts(userId: string, trigger: "manual" | "schedule" = "manual"): Promise<ServiceResult> {
+  const existing = await loadIntegration(userId);
+  if (!existing || existing.status !== "connected") return { ok: false, message: MSG.notConnected };
+  if (existing.mode !== getCoupangMode()) return { ok: false, message: MSG.modeChanged };
+  const credentials = decryptCredentials(userId, existing);
+  if (!credentials) return { ok: false, message: MSG.keyUnreadable };
+
+  const admin = createAdminClient();
+
+  // A job that crashed may have left a "running" row behind; expire it.
+  const staleBefore = new Date(Date.now() - STALE_SYNC_MINUTES * 60_000).toISOString();
+  await admin
+    .from("sync_logs")
+    .update({ status: "failed", error_message: "시간 초과로 중단되었습니다.", finished_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .eq("job_type", "products")
+    .eq("status", "running")
+    .lt("started_at", staleBefore);
+
+  // The partial unique index allows one running products job per user.
+  const { data: log, error: logError } = await admin
+    .from("sync_logs")
+    .insert({ user_id: userId, integration_id: existing.id, job_type: "products", trigger_source: trigger, status: "running" })
+    .select("id")
+    .single();
+  if (logError) {
+    if (isUniqueViolation(logError)) return { ok: false, message: MSG.syncRunning };
+    console.error("[integrations] sync log insert failed", logError.code);
+    return { ok: false, message: MSG.generic };
+  }
+
+  const finish = (status: "success" | "failed", itemsProcessed: number, errorMessage: string | null) =>
+    admin
+      .from("sync_logs")
+      .update({ status, items_processed: itemsProcessed, error_message: errorMessage, finished_at: new Date().toISOString() })
+      .eq("id", log.id)
+      .eq("user_id", userId);
+
+  try {
+    const items = await getCoupangProvider(existing.mode).listProducts(credentials);
+    const seenAt = new Date().toISOString();
+    const rows = items.map((i) => ({
+      user_id: userId,
+      data_source: existing.mode,
+      seller_product_id: i.sellerProductId,
+      vendor_item_id: i.vendorItemId,
+      item_name: i.productName,
+      option_name: i.optionName,
+      last_seen_at: seenAt,
+    }));
+    for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
+      const { error } = await admin
+        .from("coupang_items")
+        .upsert(rows.slice(i, i + UPSERT_CHUNK), { onConflict: "user_id,data_source,vendor_item_id" });
+      if (error) throw new Error(`COUPANG_ITEMS_UPSERT_FAILED:${error.code}`);
+    }
+
+    await finish("success", rows.length, null);
+    await setStatus(userId, "connected", null, { last_synced_at: seenAt });
+
+    const { count } = await admin
+      .from("coupang_items")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("data_source", existing.mode)
+      .is("product_id", null);
+    const unlinked = count ?? 0;
+    return {
+      ok: true,
+      message:
+        `쿠팡 옵션 ${rows.length.toLocaleString("ko-KR")}개를 불러왔습니다.` +
+        (unlinked > 0 ? ` 아직 내 상품과 연결되지 않은 옵션이 ${unlinked.toLocaleString("ko-KR")}개 있습니다.` : ""),
+    };
+  } catch (err) {
+    const isProviderError = err instanceof CoupangError;
+    const { status, message } = isProviderError ? statusForError(err) : { status: "connected" as Status, message: MSG.generic };
+    if (!isProviderError) console.error("[integrations] product sync failed", err instanceof Error ? err.message : "unknown");
+    await finish("failed", 0, message);
+    if (isProviderError) await setStatus(userId, status, message);
+    return { ok: false, message };
+  }
+}

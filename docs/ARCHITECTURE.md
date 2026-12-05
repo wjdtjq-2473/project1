@@ -45,8 +45,28 @@ lib/supabase      server / browser / proxy 클라이언트
 lib/data          DB 조회 함수 (서버 전용)
 supabase/migrations  스키마, RLS, DB 함수
 tests/unit, tests/db 단위 테스트, DB 보안 테스트
+lib/env.server     서버 전용 비밀값 (server-only, 브라우저 번들 불가)
+lib/supabase/admin Secret key 클라이언트 (RLS 우회 → 모든 쿼리에 user_id 조건 필수)
+lib/crypto         AES-256-GCM 암호화 (AAD = 사용자+컬럼)
+lib/coupang        Provider 인터페이스, mock / live(PHASE 7 전까지 '준비 중' 오류)
+lib/integrations   연결·테스트·해제·상품 동기화 서비스 (서버 전용)
+lib/inventory      재고 계산 순수 함수
 ```
-이후 단계: `lib/coupang` (Provider: mock/live), `lib/inventory` (계산 순수 함수), `lib/sync`, `lib/crypto`.
+이후 단계: `lib/sync` (주문 수집, 스케줄러).
+
+## 쿠팡 연동 (PHASE 4, Mock)
+- 키 저장: 서버에서 AES-256-GCM 암호화 → `integrations.*_encrypted`. 형식 `v1.iv.tag.ciphertext`.
+  AAD에 user_id와 컬럼명을 넣어, 암호문을 다른 사용자/컬럼으로 옮기면 복호화 실패.
+- 브라우저로는 키를 절대 돌려보내지 않음(입력칸은 항상 빈칸, "비워 두면 저장된 키 사용").
+  e2e 테스트가 브라우저가 받은 모든 응답에 키 문자열이 없는지 검사.
+- 연결 해제: 암호화된 키 삭제. 불러온 쿠팡 옵션과 상품 연결은 유지.
+- 상품 동기화: `sync_logs`에 running 기록(사용자당 1개, 10분 지난 running은 실패 처리) →
+  provider.listProducts → `coupang_items` upsert (`user_id, data_source, vendor_item_id` 기준).
+  upsert는 `product_id`를 건드리지 않으므로 기존 연결 유지.
+- 상품 연결: **자동 연결 없음**(상품명 일치도 무시). 사용자가 옵션별로 내 상품을 고르거나
+  "새 상품으로 등록"(이름·옵션 미리 채움, 저장 후 연결). DB 복합 외래키로 남의 상품 연결 불가.
+- Mock 데이터는 쿠팡 응답 형식이 아니라 **내부 형식**(`lib/coupang/types.ts`). 실제 형식 매핑은 PHASE 7.
+- Mock 오류 체험: Vendor ID `MOCK-AUTH-ERROR`(인증 오류), `MOCK-API-ERROR`(API 오류).
 
 ## 재고 변경 경로 (모두 stock_movements에 기록)
 | 경로 | 함수 | 호출 주체 |
@@ -77,6 +97,7 @@ tests/unit, tests/db 단위 테스트, DB 보안 테스트
 - `scripts/local-stack/start.sh`: GoTrue + PostgREST + 게이트웨이로 만든 테스트용 미니 Supabase (개발 전용).
   `supabase start`(Docker)를 쓸 수 있으면 그쪽이 더 정확함. `supabase/config.jsonc`는 그 설정.
 - `scripts/e2e/phase3.e2e.cjs`: 실제 브라우저(Playwright)로 회원가입~상품 관리 전 과정 자동 확인
+- `scripts/e2e/phase4.e2e.cjs`: 쿠팡 Mock 연결·오류·동기화·연결/해제·사용자 격리·키 유출 여부 확인
 
 ## 배포와 고정 IP (설계 방향)
 - 웹 앱: Vercel.
