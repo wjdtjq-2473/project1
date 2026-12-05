@@ -234,6 +234,59 @@ run("database: RLS, constraints and stock ledger", () => {
     expect(stock.rows[0].current_stock).toBe(15);
   });
 
+  // ---------------------------------------------------------------- PHASE 3
+  it("derives stock_state from current and safety stock", async () => {
+    const mk = async (sku: string, stock: number, safety: number) => {
+      const { rows } = await as(
+        db,
+        "authenticated",
+        bob,
+        () =>
+          db.query(
+            `insert into public.products (user_id, name, sku, current_stock, safety_stock) values ($1, 'x', $2, $3, $4)
+             returning stock_state`,
+            [bob, sku, stock, safety],
+          ),
+      );
+      return rows[0].stock_state;
+    };
+    expect(await mk("S-OUT", 0, 5)).toBe("out");
+    expect(await mk("S-LOW", 5, 5)).toBe("low");
+    expect(await mk("S-OK", 6, 5)).toBe("ok");
+  });
+
+  it("set_stock_level sets an absolute count atomically and idempotently", async () => {
+    const { rows } = await as(db, "authenticated", alice, () => insertProduct(alice, "A-COUNT", 30), true);
+    const productId = rows[0].id;
+    const setTo = (target: number, key: string, user = alice) =>
+      as(
+        db,
+        "authenticated",
+        user,
+        () => db.query(`select public.set_stock_level($1, $2, $3, '실사') as stock`, [productId, target, key]),
+        true,
+      );
+
+    expect((await setTo(27, "manual:count-1")).rows[0].stock).toBe(27);
+    expect((await setTo(10, "manual:count-1")).rows[0].stock).toBe(27); // replay ignored
+    expect((await setTo(27, "manual:count-2")).rows[0].stock).toBe(27); // no change, no ledger row
+
+    const ledger = await db.query(
+      `select reason, quantity_delta, stock_after from public.stock_movements where product_id = $1 order by created_at, reason`,
+      [productId],
+    );
+    expect(ledger.rows).toEqual([
+      { reason: "initial", quantity_delta: 30, stock_after: 30 },
+      { reason: "manual_adjust", quantity_delta: -3, stock_after: 27 },
+    ]);
+
+    await expect(setTo(5, "manual:bob", bob)).rejects.toThrow(/PRODUCT_NOT_FOUND/);
+    await expect(setTo(-1, "manual:neg")).rejects.toThrow(/INVALID_TARGET/);
+    await expect(
+      as(db, "anon", null, () => db.query(`select public.set_stock_level($1, 1, 'k')`, [productId])),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   // ---------------------------------------------------------------- cross-user integrity
   it("an order line cannot reference another user's product, even from the server", async () => {
     const order = await db.query(

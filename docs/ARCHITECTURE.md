@@ -4,7 +4,7 @@
 | 항목 | 결정 |
 |---|---|
 | 지원 범위 | 초기 버전은 **판매자배송 상품만** 지원. 로켓그로스는 추후 지원 |
-| 상태 판정 | 데이터 부족 → 재고 부족 → 발주 필요 → 주의 → 정상 순서로 판정 (아래) |
+| 상태 판정 | 재고 부족 → 데이터 부족 → 발주 필요 → 주의 → 정상 순서로 판정 (아래, PHASE 3에서 순서 조정) |
 | 반품 | 반품 완료 시 **자동 복구하지 않음**. "반품 확인 필요"로 표시하고 사용자가 확인하면 복구 |
 | 쿠팡 실재고 변경 | 하지 않음 (주문 수집과 내부 재고 계산만) |
 | 렌더링 | Next.js 16 `cacheComponents` 미사용 (모든 앱 화면이 사용자별 동적 화면이라 이득이 적고 복잡도만 늘어남) |
@@ -17,11 +17,15 @@
 
 | 상태 | 조건 (위에서부터 먼저 맞는 것) |
 |---|---|
+| 재고 부족 | 현재 재고 ≤ 안전 재고 (0 이하 포함). 판매 데이터 없이도 판단 가능하므로 가장 먼저 확인 |
 | 데이터 부족 | 판매 기록 수집 기간 14일 미만 또는 최근 30일 판매 0건 |
-| 재고 부족 | 현재 재고 ≤ 안전 재고 (0 이하 포함) |
 | 발주 필요 | 현재 재고 ≤ 재발주 기준 |
 | 주의 | 예상 소진일 ≤ 리드타임 + 7일 |
 | 정상 | 그 외 |
+
+- 반올림: 재발주 기준·목표 재고는 올림 (부족하게 발주하지 않도록), 예상 소진일은 내림
+- 구현: `lib/inventory/calc.ts` (단위 테스트 `tests/unit/inventory-calc.test.ts`)
+- 상품 목록의 간단 재고 상태(`products.stock_state`, DB 자동 계산): 품절(≤0) / 재고 부족(≤안전 재고) / 정상
 
 ### 주문 → 재고 반영 규칙 (쿠팡 상태 코드는 PHASE 7에서 공식 문서로 연결)
 | 내부 상태 | 재고 | event_key |
@@ -44,6 +48,16 @@ tests/unit, tests/db 단위 테스트, DB 보안 테스트
 ```
 이후 단계: `lib/coupang` (Provider: mock/live), `lib/inventory` (계산 순수 함수), `lib/sync`, `lib/crypto`.
 
+## 재고 변경 경로 (모두 stock_movements에 기록)
+| 경로 | 함수 | 호출 주체 |
+|---|---|---|
+| 상품 등록 시 초기 재고 | 트리거 `record_initial_stock` | DB |
+| 수량 더하기/빼기 | `apply_stock_movement(..., 'manual_adjust', ...)` | 로그인 사용자 |
+| 실사 재고로 맞추기 | `set_stock_level` (DB 안에서 차이 계산, 경쟁 상태 없음) | 로그인 사용자 |
+| 주문 판매/취소 (PHASE 5) | `apply_stock_movement(..., 'sale'/'cancel', ...)` | 서버(service_role) 전용 |
+
+수동 조정 폼은 제출마다 1회용 키(UUID)를 만들어 `event_key`로 사용하므로, 같은 요청이 두 번 처리돼도 한 번만 반영된다.
+
 ## 보안 계층 (3중)
 1. **proxy.ts**: 로그인 안 한 사용자를 로그인 화면으로 보냄 (편의 기능)
 2. **requireUser()**: 모든 보호 페이지와 Server Action에서 Supabase Auth 서버로 사용자 재확인
@@ -57,6 +71,12 @@ tests/unit, tests/db 단위 테스트, DB 보안 테스트
 
 > ⚠️ 새 마이그레이션에서 테이블을 추가할 때: Supabase는 새 테이블에 anon/authenticated 권한을
 > 기본으로 부여하므로, 반드시 `revoke all ... from anon, authenticated` 후 필요한 권한만 grant하고 RLS를 켤 것.
+
+## 로컬 테스트 환경
+- `npm test`: 단위 테스트 + (TEST_DATABASE_ADMIN_URL 설정 시) DB 보안 테스트
+- `scripts/local-stack/start.sh`: GoTrue + PostgREST + 게이트웨이로 만든 테스트용 미니 Supabase (개발 전용).
+  `supabase start`(Docker)를 쓸 수 있으면 그쪽이 더 정확함. `supabase/config.jsonc`는 그 설정.
+- `scripts/e2e/phase3.e2e.cjs`: 실제 브라우저(Playwright)로 회원가입~상품 관리 전 과정 자동 확인
 
 ## 배포와 고정 IP (설계 방향)
 - 웹 앱: Vercel.

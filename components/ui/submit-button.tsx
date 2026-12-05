@@ -12,14 +12,15 @@ export function SubmitButton({
 }: {
   children: ReactNode;
   pendingText?: string;
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "danger";
   className?: string;
 }) {
   const { pending } = useFormStatus();
-  const styles =
-    variant === "primary"
-      ? "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/60"
-      : "border border-navy-200 bg-white text-navy-800 hover:bg-navy-50 disabled:opacity-60";
+  const styles = {
+    primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/60",
+    secondary: "border border-navy-200 bg-white text-navy-800 hover:bg-navy-50 disabled:opacity-60",
+    danger: "bg-red-600 text-white hover:bg-red-700 disabled:bg-red-600/60",
+  }[variant];
   return (
     <button
       type="submit"

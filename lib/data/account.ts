@@ -36,3 +36,22 @@ export async function getMyPlan(userId: string): Promise<PlanInfo | null> {
     price_krw: plan?.price_krw ?? 0,
   };
 }
+
+export type PublicPlan = {
+  id: string;
+  name: string;
+  price_krw: number;
+  max_products: number;
+  features: Record<string, boolean>;
+};
+
+export async function listPublicPlans(): Promise<PublicPlan[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("plans")
+    .select("id, name, price_krw, max_products, features")
+    .eq("is_public", true)
+    .order("sort_order");
+  if (error) throw new Error("PLANS_LOAD_FAILED");
+  return (data ?? []) as PublicPlan[];
+}
