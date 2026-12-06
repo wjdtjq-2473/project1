@@ -7,7 +7,7 @@ import { type FormState, formToObject, toFieldErrors } from "@/lib/auth/validati
 import { getMyPlan } from "@/lib/data/account";
 import { countProducts } from "@/lib/data/products";
 import { isAppError, isUniqueViolation } from "@/lib/db-errors";
-import { formatNumber } from "@/lib/format";
+import { formatProductLimit, isAtProductLimit } from "@/lib/plans";
 import {
   createProductSchema,
   productIdSchema,
@@ -19,8 +19,8 @@ import { createClient } from "@/lib/supabase/server";
 const GENERIC_ERROR = "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.";
 const SKU_TAKEN = "이미 등록된 SKU입니다. 다른 SKU를 입력해 주세요.";
 
-function limitMessage(limit: number) {
-  return `현재 요금제에서는 상품을 최대 ${formatNumber(limit)}개까지 등록할 수 있습니다. 더 많은 상품을 관리하려면 요금제를 변경해 주세요.`;
+function limitMessage(limit: number | null) {
+  return `현재 요금제에서는 상품을 최대 ${formatProductLimit(limit)}까지 등록할 수 있습니다. 더 많은 상품을 관리하려면 요금제를 변경해 주세요.`;
 }
 
 function revalidateProductViews(productId?: string) {
@@ -38,7 +38,7 @@ export async function createProductAction(_prev: FormState, formData: FormData):
 
   // Friendly pre-check. The database trigger enforces the same limit atomically.
   const [plan, count] = await Promise.all([getMyPlan(user.id), countProducts(user.id)]);
-  if (plan && count >= plan.max_products) {
+  if (plan && isAtProductLimit(plan.max_products, count)) {
     return { status: "error", message: limitMessage(plan.max_products), values };
   }
 

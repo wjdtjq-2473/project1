@@ -50,9 +50,20 @@ export async function listOrderLines(userId: string, query: OrderListQuery) {
 /** Units sold per product since `since` (canceled and returned excluded). */
 export async function getProductSales(since: Date): Promise<Map<string, number>> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("product_sales_since", { p_since: since.toISOString() });
-  if (error) throw new Error("SALES_LOAD_FAILED");
-  return new Map(((data ?? []) as { product_id: string; units: number }[]).map((r) => [r.product_id, Number(r.units)]));
+  // One row per product; the API caps a response at 1,000 rows, so page it.
+  const PAGE = 1000;
+  const out = new Map<string, number>();
+  for (let from = 0; from < 100_000; from += PAGE) {
+    const { data, error } = await supabase
+      .rpc("product_sales_since", { p_since: since.toISOString() })
+      .order("product_id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error("SALES_LOAD_FAILED");
+    const rows = (data ?? []) as { product_id: string; units: number }[];
+    for (const r of rows) out.set(r.product_id, Number(r.units));
+    if (rows.length < PAGE) break;
+  }
+  return out;
 }
 
 /** Units sold per Korea-time day for the last `days` days, zero-filled. */

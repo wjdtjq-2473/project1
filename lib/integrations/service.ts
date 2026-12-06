@@ -17,7 +17,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * returned to callers.
  */
 
-export type ServiceResult = { ok: true; message: string } | { ok: false; message: string };
+/**
+ * `reason` on a failure tells automatic sync whether it counts as a failed
+ * attempt: "busy" (another job of the same type is running) and
+ * "not_ready" (not connected / keys unusable) do not.
+ */
+export type ServiceResult = { ok: true; message: string } | { ok: false; message: string; reason?: "busy" | "not_ready" };
 
 type Status = "disconnected" | "checking" | "connected" | "auth_error" | "api_error";
 
@@ -173,8 +178,10 @@ export async function disconnect(userId: string): Promise<ServiceResult> {
   return { ok: true, message: MSG.disconnected };
 }
 
-type JobType = "products" | "orders";
-type Trigger = "manual" | "schedule";
+type JobType = SyncJobType;
+export type SyncTrigger = "manual" | "schedule" | "retry";
+export type SyncJobType = "products" | "orders";
+type Trigger = SyncTrigger;
 type JobContext = { admin: ReturnType<typeof createAdminClient>; mode: CoupangMode; credentials: CoupangCredentials };
 type JobOutcome = { itemsProcessed: number; message: string };
 
@@ -187,14 +194,18 @@ async function runSyncJob(
   userId: string,
   jobType: JobType,
   trigger: Trigger,
+  attempt: number,
   range: { from: Date; to: Date } | null,
   work: (ctx: JobContext) => Promise<JobOutcome>,
 ): Promise<ServiceResult> {
   const existing = await loadIntegration(userId);
-  if (!existing || existing.status !== "connected") return { ok: false, message: MSG.notConnected };
-  if (existing.mode !== getCoupangMode()) return { ok: false, message: MSG.modeChanged };
+  // api_error is usually temporary, so a sync (manual or a retry) may try again; a success sets "connected".
+  if (!existing || (existing.status !== "connected" && existing.status !== "api_error")) {
+    return { ok: false, message: MSG.notConnected, reason: "not_ready" };
+  }
+  if (existing.mode !== getCoupangMode()) return { ok: false, message: MSG.modeChanged, reason: "not_ready" };
   const credentials = decryptCredentials(userId, existing);
-  if (!credentials) return { ok: false, message: MSG.keyUnreadable };
+  if (!credentials) return { ok: false, message: MSG.keyUnreadable, reason: "not_ready" };
 
   const admin = createAdminClient();
 
@@ -216,6 +227,7 @@ async function runSyncJob(
       integration_id: existing.id,
       job_type: jobType,
       trigger_source: trigger,
+      attempt: Math.max(1, Math.trunc(attempt)),
       status: "running",
       range_from: range?.from.toISOString() ?? null,
       range_to: range?.to.toISOString() ?? null,
@@ -223,7 +235,9 @@ async function runSyncJob(
     .select("id")
     .single();
   if (logError) {
-    if (isUniqueViolation(logError)) return { ok: false, message: jobType === "orders" ? MSG.orderSyncRunning : MSG.syncRunning };
+    if (isUniqueViolation(logError)) {
+      return { ok: false, message: jobType === "orders" ? MSG.orderSyncRunning : MSG.syncRunning, reason: "busy" };
+    }
     console.error("[integrations] sync log insert failed", logError.code);
     return { ok: false, message: MSG.generic };
   }
@@ -264,8 +278,8 @@ function chunks<T>(rows: T[], size = UPSERT_CHUNK): T[][] {
  * Existing links to products are never changed by a sync, and nothing is
  * linked automatically (product names are never used for matching).
  */
-export function syncProducts(userId: string, trigger: Trigger = "manual"): Promise<ServiceResult> {
-  return runSyncJob(userId, "products", trigger, null, async ({ admin, mode, credentials }) => {
+export function syncProducts(userId: string, trigger: Trigger = "manual", attempt = 1): Promise<ServiceResult> {
+  return runSyncJob(userId, "products", trigger, attempt, null, async ({ admin, mode, credentials }) => {
     const items = await getCoupangProvider(mode).listProducts(credentials);
     const seenAt = new Date().toISOString();
     const rows = items.map((i) => ({
@@ -306,11 +320,11 @@ export const ORDER_SYNC_DAYS = 30;
  * personal data), then applies the stock rules in the database
  * (reconcile_order_stock: idempotent, one deduction per line).
  */
-export function syncOrders(userId: string, trigger: Trigger = "manual"): Promise<ServiceResult> {
+export function syncOrders(userId: string, trigger: Trigger = "manual", attempt = 1): Promise<ServiceResult> {
   const to = new Date();
   const from = new Date(to.getTime() - ORDER_SYNC_DAYS * 86_400_000);
 
-  return runSyncJob(userId, "orders", trigger, { from, to }, async ({ admin, mode, credentials }) => {
+  return runSyncJob(userId, "orders", trigger, attempt, { from, to }, async ({ admin, mode, credentials }) => {
     const orders = await getCoupangProvider(mode).listOrders(credentials, { from, to });
 
     // vendorItemId → coupang_items.id (the link key; names are never used).

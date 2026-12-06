@@ -192,3 +192,101 @@ run("database: orders → stock (PHASE 5)", () => {
     expect(bobs.rowCount).toBe(0);
   });
 });
+
+run("database: test data cleanup (PHASE 6)", () => {
+  let db: Client;
+  let alice: string;
+  let bob: string;
+
+  beforeAll(async () => {
+    const url = await resetDatabase();
+    db = new Client({ connectionString: url });
+    await db.connect();
+    alice = await createUser(db, "alice@example.com");
+    bob = await createUser(db, "bob@example.com");
+  });
+
+  afterAll(async () => {
+    await db?.end();
+  });
+
+  async function seed(userId: string, sku: string) {
+    const product = (
+      await db.query<{ id: string }>(
+        `insert into public.products (user_id, name, sku, current_stock, tracking_started_at)
+         values ($1, '상품', $2, 20, now() - interval '1 day') returning id`,
+        [userId, sku],
+      )
+    ).rows[0].id;
+    const item = (
+      await db.query<{ id: string }>(
+        `insert into public.coupang_items (user_id, data_source, vendor_item_id, product_id) values ($1, 'mock', 'V1', $2) returning id`,
+        [userId, product],
+      )
+    ).rows[0].id;
+    const order = (
+      await db.query<{ id: string }>(
+        `insert into public.orders (user_id, data_source, external_order_id, ordered_at) values ($1, 'mock', 'O1', now()) returning id`,
+        [userId],
+      )
+    ).rows[0].id;
+    for (const [line, qty, status] of [["L1", 3, "paid"], ["L2", 2, "paid"]] as const) {
+      await db.query(
+        `insert into public.order_items (user_id, order_id, coupang_item_id, external_line_id, vendor_item_id, quantity, status, ordered_at)
+         values ($1, $2, $3, $4, 'V1', $5, $6, now())`,
+        [userId, order, item, line, qty, status],
+      );
+    }
+    await as(db, "service_role", null, () => db.query(`select public.reconcile_order_stock($1)`, [userId]), true);
+    return product;
+  }
+
+  const stockOf = async (id: string) =>
+    (await db.query<{ current_stock: number }>(`select current_stock from public.products where id = $1`, [id])).rows[0].current_stock;
+
+  it("restores stock changed by test orders, keeps manual adjustments, deletes only own mock data", async () => {
+    const product = await seed(alice, "A-1");
+    const bobProduct = await seed(bob, "B-1");
+    expect(await stockOf(product)).toBe(15); // 20 - 3 - 2
+
+    // One order line canceled (added back) and a manual adjustment of +4.
+    await db.query(`update public.order_items set status = 'canceled' where user_id = $1 and external_line_id = 'L2'`, [alice]);
+    await as(db, "service_role", null, () => db.query(`select public.reconcile_order_stock($1)`, [alice]), true);
+    await as(db, "authenticated", alice, () =>
+      db.query(`select public.apply_stock_movement($1, $2, 4, 'manual_adjust', 'manual:x')`, [alice, product]), true);
+    expect(await stockOf(product)).toBe(21); // 20 - 3 - 2 + 2 + 4
+
+    const result = await as(db, "authenticated", alice, async () =>
+      (await db.query(`select public.purge_test_data($1) as r`, [alice])).rows[0].r, true);
+    expect(result).toEqual({ orders: 1, items: 1, products_restored: 1 });
+    expect(await stockOf(product)).toBe(24); // test orders' net -3 reversed; manual +4 kept
+
+    const ledger = await db.query(`select reason, quantity_delta from public.stock_movements where product_id = $1 order by created_at`, [product]);
+    expect(ledger.rows.at(-1)).toEqual({ reason: "test_cleanup", quantity_delta: 3 });
+    expect((await db.query(`select 1 from public.orders where user_id = $1`, [alice])).rowCount).toBe(0);
+
+    // Bob's test data is untouched.
+    expect(await stockOf(bobProduct)).toBe(15);
+    expect((await db.query(`select 1 from public.coupang_items where user_id = $1`, [bob])).rowCount).toBe(1);
+  });
+
+  it("users cannot purge someone else's data", async () => {
+    await expect(
+      as(db, "authenticated", alice, () => db.query(`select public.purge_test_data($1)`, [bob])),
+    ).rejects.toThrow(/FORBIDDEN/);
+    await expect(as(db, "anon", null, () => db.query(`select public.purge_test_data($1)`, [bob]))).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
+  it("auto sync settings are readable but not writable from the browser role", async () => {
+    await db.query(`insert into public.integrations (user_id, vendor_id) values ($1, 'A1')`, [alice]);
+    const { rows } = await as(db, "authenticated", alice, () =>
+      db.query(`select auto_sync, auto_sync_failures, auto_sync_paused_at from public.integrations`),
+    );
+    expect(rows).toEqual([{ auto_sync: true, auto_sync_failures: 0, auto_sync_paused_at: null }]);
+    await expect(
+      as(db, "authenticated", alice, () => db.query(`update public.integrations set auto_sync = false`)),
+    ).rejects.toThrow(/permission denied/);
+  });
+});

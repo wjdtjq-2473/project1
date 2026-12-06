@@ -76,7 +76,7 @@ export async function listRecentSyncLogs(userId: string, limit = 5): Promise<Syn
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sync_logs")
-    .select("id, job_type, trigger_source, status, items_processed, error_message, started_at, finished_at")
+    .select("id, job_type, trigger_source, attempt, status, items_processed, error_message, started_at, finished_at")
     .eq("user_id", userId)
     .order("started_at", { ascending: false })
     .limit(limit);

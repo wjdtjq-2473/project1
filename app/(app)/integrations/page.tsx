@@ -4,6 +4,10 @@ import { PackageSearch } from "lucide-react";
 import {
   connectAction,
   disconnectAction,
+  purgeTestDataAction,
+  resumeAutoSyncAction,
+  runAutoSyncNowAction,
+  setAutoSyncAction,
   syncOrdersAction,
   syncProductsAction,
   testConnectionAction,
@@ -11,6 +15,7 @@ import {
 import { ActionButton } from "@/components/integrations/action-button";
 import { ConnectionForm } from "@/components/integrations/connection-form";
 import { CoupangItemTable } from "@/components/integrations/coupang-item-table";
+import { PurgeTestDataForm } from "@/components/integrations/purge-test-data-form";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -28,7 +33,9 @@ import {
 } from "@/lib/data/integrations";
 import { getCoupangMode, isIntegrationConfigured } from "@/lib/env.server";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import { INTEGRATION_STATUS, SYNC_STATUS } from "@/lib/integrations/types";
+import { AUTO_SYNC_MAX_FAILURES } from "@/lib/integrations/auto-sync-policy";
+import { INTEGRATION_STATUS, SYNC_STATUS, SYNC_TRIGGER_LABELS } from "@/lib/integrations/types";
+import { PURGE_CONFIRM_WORD } from "@/lib/integrations/validation";
 import { buildQuery, firstValues } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "쿠팡 연동" };
@@ -55,13 +62,14 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
     getMyIntegration(user.id),
     listCoupangItems(user.id, mode, { page, link }),
     countCoupangItems(user.id, mode),
-    listRecentSyncLogs(user.id),
+    listRecentSyncLogs(user.id, 8),
   ]);
 
   const status = integration?.status ?? "disconnected";
   const statusInfo = INTEGRATION_STATUS[status];
   const hasSavedKeys = status !== "disconnected";
-  const connected = status === "connected";
+  // Sync is allowed after a (usually temporary) API error as well.
+  const connected = status === "connected" || status === "api_error";
 
   return (
     <div className="space-y-6">
@@ -177,6 +185,10 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
                     <span className="flex items-center gap-2">
                       <Badge tone={SYNC_STATUS[l.status].tone}>{SYNC_STATUS[l.status].label}</Badge>
                       <span className="text-navy-700">{l.job_type === "products" ? "상품" : "주문"} 동기화</span>
+                      <span className="text-xs text-navy-500">
+                        {SYNC_TRIGGER_LABELS[l.trigger_source]}
+                        {l.attempt > 1 ? ` (${l.attempt}번째 시도)` : ""}
+                      </span>
                       {l.status === "success" && <span className="text-navy-500">{formatNumber(l.items_processed)}건</span>}
                     </span>
                     <span className="text-navy-500">{formatDateTime(l.started_at)}</span>
@@ -184,6 +196,76 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
                   </li>
                 ))}
               </ul>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <Card title="자동 동기화">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="space-y-2 text-sm lg:col-span-2">
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="text-navy-500">상태</span>
+              {!integration || !hasSavedKeys ? (
+                <Badge tone="gray">연결 후 사용 가능</Badge>
+              ) : integration.auto_sync_paused_at ? (
+                <Badge tone="red">일시 중지됨</Badge>
+              ) : integration.auto_sync ? (
+                <Badge tone="green">켜짐</Badge>
+              ) : (
+                <Badge tone="gray">꺼짐</Badge>
+              )}
+            </p>
+            {integration?.auto_sync_paused_at && (
+              <Alert tone="error">
+                자동 동기화가 {AUTO_SYNC_MAX_FAILURES}번 연속 실패해 {formatDateTime(integration.auto_sync_paused_at)}에 일시 중지되었습니다.
+                아래 동기화 기록에서 오류 내용을 확인하고, 연결 테스트가 성공하면 &lsquo;다시 시작&rsquo;을 눌러 주세요.
+              </Alert>
+            )}
+            {integration && !integration.auto_sync_paused_at && integration.auto_sync_failures > 0 && (
+              <p className="text-amber-800">
+                최근 자동 동기화가 {integration.auto_sync_failures}번 연속 실패했습니다. 다음 실행 때 다시 시도하며, {AUTO_SYNC_MAX_FAILURES}번 연속 실패하면
+                일시 중지됩니다.
+              </p>
+            )}
+            <dl className="grid grid-cols-[150px_1fr] gap-x-3 gap-y-1">
+              <dt className="text-navy-500">마지막 자동 주문 동기화</dt>
+              <dd>{formatDateTime(integration?.last_order_synced_at)}</dd>
+              <dt className="text-navy-500">마지막 자동 상품 동기화</dt>
+              <dd>{formatDateTime(integration?.last_product_synced_at)}</dd>
+            </dl>
+            <p className="text-xs text-navy-500">
+              켜 두면 주문은 1시간마다, 상품은 하루에 한 번 자동으로 불러옵니다. 실패하면 다음 실행 때 다시 시도합니다.
+              <strong className="font-semibold"> 자동 실행 일정(스케줄러)은 배포 단계(PHASE 8)에서 연결되며, 지금은 아래 테스트 버튼으로만 실행됩니다.</strong>
+            </p>
+          </div>
+          <div className="space-y-3">
+            {integration && hasSavedKeys && (
+              <>
+                {integration.auto_sync_paused_at ? (
+                  <ActionButton action={resumeAutoSyncAction} pendingText="처리 중…" variant="primary" disabled={!configured}>
+                    다시 시작
+                  </ActionButton>
+                ) : integration.auto_sync ? (
+                  <ActionButton action={setAutoSyncAction.bind(null, false)} pendingText="처리 중…" disabled={!configured}>
+                    자동 동기화 끄기
+                  </ActionButton>
+                ) : (
+                  <ActionButton action={setAutoSyncAction.bind(null, true)} pendingText="처리 중…" variant="primary" disabled={!configured}>
+                    자동 동기화 켜기
+                  </ActionButton>
+                )}
+                <div className="space-y-1 border-t border-navy-100 pt-3">
+                  <ActionButton
+                    action={runAutoSyncNowAction}
+                    pendingText="실행 중…"
+                    disabled={!configured || !connected || !integration.auto_sync || Boolean(integration.auto_sync_paused_at)}
+                  >
+                    지금 자동 동기화 실행(테스트)
+                  </ActionButton>
+                  <p className="text-xs text-navy-500">자동 실행과 똑같이 상품 → 주문 순서로 불러오고, 실패 횟수도 셉니다.</p>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -229,6 +311,18 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
           </>
         )}
       </Card>
+      {mode === "mock" && (
+        <Card title="테스트 데이터 정리">
+          <div className="space-y-3 text-sm text-navy-700">
+            <p>
+              테스트(Mock) 모드에서 불러온 <strong>테스트 주문</strong>과 <strong>테스트 쿠팡 옵션</strong>을 모두 지웁니다. 테스트 주문 때문에 바뀐 재고는
+              테스트 전으로 되돌리고, 그 내용은 재고 변동 기록에 &lsquo;테스트 데이터 정리&rsquo;로 남깁니다.
+            </p>
+            <p>내가 등록한 상품, 직접 조정한 재고, 쿠팡 연결 정보는 그대로 남습니다. 지운 데이터는 되돌릴 수 없습니다.</p>
+            <PurgeTestDataForm action={purgeTestDataAction} confirmWord={PURGE_CONFIRM_WORD} />
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

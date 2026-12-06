@@ -45,3 +45,9 @@ export function isIntegrationConfigured() {
     return false;
   }
 }
+
+/** Shared secret for the scheduled sync endpoint. Null when not set (endpoint disabled). */
+export function getCronSecret(): string | null {
+  const s = process.env.CRON_SECRET;
+  return s && s.length >= 16 ? s : null;
+}

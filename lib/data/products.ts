@@ -111,16 +111,30 @@ export type DashboardSummary = {
   activeProducts: Product[];
 };
 
-/** Summary for the dashboard. Plans cap products at ~1,000, so one query is fine. */
-export async function getDashboardSummary(userId: string): Promise<DashboardSummary> {
+/**
+ * Every product of the user. Pro has no product limit and the API returns
+ * at most 1,000 rows per request, so this reads in pages.
+ */
+export async function listAllProducts(userId: string): Promise<Product[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select(PRODUCT_COLUMNS)
-    .eq("user_id", userId)
-    .limit(5000);
-  if (error) throw new Error("DASHBOARD_LOAD_FAILED");
-  const rows = (data ?? []).map(normalize);
+  const PAGE = 1000;
+  const out: Product[] = [];
+  for (let from = 0; from < 100_000; from += PAGE) {
+    const { data, error } = await supabase
+      .from("products")
+      .select(PRODUCT_COLUMNS)
+      .eq("user_id", userId)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error("PRODUCTS_LOAD_FAILED");
+    out.push(...(data ?? []).map(normalize));
+    if (!data || data.length < PAGE) break;
+  }
+  return out;
+}
+
+export async function getDashboardSummary(userId: string): Promise<DashboardSummary> {
+  const rows = await listAllProducts(userId);
   const active = rows.filter((p) => p.status === "active");
   const lowStockItems = active
     .filter((p) => p.stock_state !== "ok")

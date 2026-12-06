@@ -54,7 +54,7 @@ export default async function OrdersPage(props: PageProps<"/orders">) {
   const user = await requireUser("/orders");
   const query = parseQuery(firstValues(await props.searchParams));
   const [{ rows, total }, integration] = await Promise.all([listOrderLines(user.id, query), getMyIntegration(user.id)]);
-  const connected = integration?.status === "connected" && isIntegrationConfigured();
+  const connected = (integration?.status === "connected" || integration?.status === "api_error") && isIntegrationConfigured();
   const href = (patch: Partial<OrderListQuery>) => `/orders${buildQuery({ ...query, days: query.days === 30 ? undefined : query.days, ...patch, page: patch.page ?? 1 })}`;
 
   return (

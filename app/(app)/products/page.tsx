@@ -11,6 +11,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getMyPlan } from "@/lib/data/account";
 import { countProducts, listProducts, PRODUCT_PAGE_SIZE } from "@/lib/data/products";
 import { formatNumber } from "@/lib/format";
+import { formatProductLimit, isAtProductLimit } from "@/lib/plans";
 import { productListQuerySchema } from "@/lib/products/validation";
 import { buildQuery, firstValues } from "@/lib/search-params";
 
@@ -28,7 +29,7 @@ export default async function ProductsPage(props: PageProps<"/products">) {
     getMyPlan(user.id),
     countProducts(user.id),
   ]);
-  const atLimit = plan ? totalCount >= plan.max_products : false;
+  const atLimit = plan ? isAtProductLimit(plan.max_products, totalCount) : false;
   const filtered = Boolean(query.q) || query.status !== "all" || query.stock !== "all";
 
   return (
@@ -38,7 +39,7 @@ export default async function ProductsPage(props: PageProps<"/products">) {
         description={
           plan ? (
             <>
-              등록 상품 <strong className="text-navy-800">{formatNumber(totalCount)}</strong> / {formatNumber(plan.max_products)}개 ({plan.name} 요금제)
+              등록 상품 <strong className="text-navy-800">{formatNumber(totalCount)}</strong> / {formatProductLimit(plan.max_products)} ({plan.name} 요금제)
             </>
           ) : undefined
         }

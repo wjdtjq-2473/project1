@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getMyPlan } from "@/lib/data/account";
 import { getCoupangItem } from "@/lib/data/integrations";
 import { countProducts } from "@/lib/data/products";
-import { formatNumber } from "@/lib/format";
+import { formatProductLimit, isAtProductLimit } from "@/lib/plans";
 import { uuidSchema } from "@/lib/integrations/validation";
 import { firstValues } from "@/lib/search-params";
 
@@ -25,7 +25,7 @@ export default async function NewProductPage(props: PageProps<"/products/new">) 
     countProducts(user.id),
     coupangItemId ? getCoupangItem(user.id, coupangItemId) : Promise.resolve(null),
   ]);
-  const atLimit = plan ? count >= plan.max_products : false;
+  const atLimit = plan ? isAtProductLimit(plan.max_products, count) : false;
   // Only an unlinked option can be used as a starting point.
   const source = coupangItem && !coupangItem.product_id ? coupangItem : null;
 
@@ -35,7 +35,7 @@ export default async function NewProductPage(props: PageProps<"/products/new">) 
       {atLimit ? (
         <div className="space-y-4">
           <Alert tone="info">
-            현재 요금제({plan?.name})에서는 상품을 최대 {formatNumber(plan?.max_products ?? 0)}개까지 등록할 수 있습니다.
+            현재 요금제({plan?.name})에서는 상품을 최대 {formatProductLimit(plan?.max_products)}까지 등록할 수 있습니다.
           </Alert>
           <ButtonLink href="/billing">요금제 보기</ButtonLink>
         </div>

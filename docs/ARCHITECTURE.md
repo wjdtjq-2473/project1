@@ -76,6 +76,7 @@ lib/inventory      재고 계산 순수 함수
 | 실사 재고로 맞추기 | `set_stock_level` (DB 안에서 차이 계산, 경쟁 상태 없음) | 로그인 사용자 |
 | 주문 판매/취소 (PHASE 5) | `reconcile_order_stock(user)` → 내부 `stock_movement_internal` | 서버(동기화 후), 본인(옵션 연결 후) |
 | 반품 재입고 (PHASE 5) | `confirm_return_restock(order_item)` | 로그인 사용자 (확인 버튼) |
+| 테스트 데이터 정리 (PHASE 6) | `purge_test_data(user)` → 상품별 Mock 주문 순변동을 `test_cleanup` 1행으로 되돌림 | 로그인 사용자 ('삭제' 입력 확인) |
 
 수동 조정 폼은 제출마다 1회용 키(UUID)를 만들어 `event_key`로 사용하므로, 같은 요청이 두 번 처리돼도 한 번만 반영된다.
 
@@ -90,6 +91,19 @@ lib/inventory      재고 계산 순수 함수
 - 판매량 통계: `product_sales_since`, `daily_sales_since` (security invoker → RLS 적용, 취소·반품 제외).
 - 판매 기록 기간 = min(상품 등록일, 처음 성공한 주문 동기화의 range_from). 14일 미만이면 '데이터 부족'.
 - 알려진 한계: 부분 취소(수량 변경)는 PHASE 7에서 쿠팡 공식 형식 확인 후 처리. 반품 재입고는 사용자 판단.
+
+## 요금제 · 발주 추천 · 자동 동기화 (PHASE 6)
+- 요금제: Basic 9,900원 / 상품 50개, Pro 19,900원 / 무제한(`max_products` NULL). 기능은 같고 상품 수만 다름. 무료 요금제 없음.
+  신규 가입은 Basic `trialing`(결제 연결 전 임시 상태, 체험 기간 규칙은 PHASE 8에서 결정).
+  앱 코드는 `lib/plans.ts`의 `isAtProductLimit`만 사용 (JS에서 `count >= null`이 true가 되는 실수 방지).
+- 발주 추천 `/reorder`: 판매 중 상품만, 급한 순서(재고 부족 → 발주 필요 → 주의 → 남은 일수 적은 순).
+  CSV `/reorder/export`: 로그인 필수, UTF-8 BOM, `= + - @`로 시작하는 글자는 앞에 `'`를 붙여 수식 실행 방지.
+- 자동 동기화: `/api/cron/sync?job=orders|products` (Bearer `CRON_SECRET`, 상수 시간 비교, 미설정 시 503).
+  주문 1시간, 상품 하루 간격. 실패하면 다음 실행에서 재시도(`trigger_source='retry'`, `attempt` 증가),
+  3번 연속 실패하면 `auto_sync_paused_at` 설정 → 사용자가 '다시 시작'. 성공하면 실패 횟수 0.
+  다른 동기화가 실행 중이거나 연결이 안 된 경우는 실패로 세지 않음. `api_error`(일시적)는 재시도 대상, `auth_error`는 키 재입력 필요.
+  **스케줄러(예: Vercel Cron) 연결은 PHASE 8**에서 공식 문서 확인 후. 지금은 '지금 자동 동기화 실행(테스트)' 버튼으로만 실행.
+- 목록 조회는 1,000행씩 나눠 읽음 (Supabase API 한 번 응답 최대 행 수 대비, Pro 무제한 대응).
 
 ## 보안 계층 (3중)
 1. **proxy.ts**: 로그인 안 한 사용자를 로그인 화면으로 보냄 (편의 기능)
@@ -112,6 +126,7 @@ lib/inventory      재고 계산 순수 함수
 - `scripts/e2e/phase3.e2e.cjs`: 실제 브라우저(Playwright)로 회원가입~상품 관리 전 과정 자동 확인
 - `scripts/e2e/phase4.e2e.cjs`: 쿠팡 Mock 연결·오류·동기화·연결/해제·사용자 격리·키 유출 여부 확인
 - `scripts/e2e/phase5.e2e.cjs`: 주문 동기화 → 재고 차감·중복 방지·등록 전 주문 제외·반품 재입고·예측·대시보드 그래프
+- `scripts/e2e/phase6.e2e.cjs`: 요금제·발주 추천·CSV(수식 방지)·자동 동기화(재시도·일시 중지·cron 인증)·테스트 데이터 정리·사용자 격리
 
 ## 배포와 고정 IP (설계 방향)
 - 웹 앱: Vercel.

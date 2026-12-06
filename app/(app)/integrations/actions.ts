@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { type FormState, toFieldErrors } from "@/lib/auth/validation";
 import { isIntegrationConfigured } from "@/lib/env.server";
+import { runAutoSyncForUser } from "@/lib/integrations/auto-sync";
 import { disconnect, retestConnection, saveAndTestConnection, syncOrders, syncProducts } from "@/lib/integrations/service";
-import { connectionSchema, uuidSchema } from "@/lib/integrations/validation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { connectionSchema, PURGE_CONFIRM_WORD, uuidSchema } from "@/lib/integrations/validation";
 import { createClient } from "@/lib/supabase/server";
 
 const NOT_CONFIGURED = "서버 설정이 완료되지 않아 쿠팡 연동을 사용할 수 없습니다. 설정 안내를 확인해 주세요.";
@@ -150,4 +152,96 @@ export async function unlinkCoupangItemAction(itemId: string): Promise<FormState
   revalidateIntegrationViews();
   revalidatePath("/products", "layout");
   redirect(`/integrations/items/${itemId}?notice=unlinked`);
+}
+
+// ---------------------------------------------------------------------
+// Automatic sync settings. Writes go through the admin client (the browser
+// role may only read these columns), always filtered by the user's id.
+// ---------------------------------------------------------------------
+
+async function updateAutoSync(userId: string, values: Record<string, unknown>): Promise<boolean> {
+  const { data, error } = await createAdminClient()
+    .from("integrations")
+    .update(values)
+    .eq("user_id", userId)
+    .eq("provider", "coupang")
+    .select("id");
+  if (error) {
+    console.error("[integrations] auto sync update failed", error.code);
+    return false;
+  }
+  return (data ?? []).length === 1;
+}
+
+export async function setAutoSyncAction(enabled: boolean): Promise<FormState> {
+  const user = await requireUser();
+  if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
+  // Turning it on again also clears a pause and the failure count.
+  const values = enabled ? { auto_sync: true, auto_sync_failures: 0, auto_sync_paused_at: null } : { auto_sync: false };
+  if (!(await updateAutoSync(user.id, values))) return { status: "error", message: "먼저 쿠팡 계정을 연결해 주세요." };
+  revalidateIntegrationViews();
+  return { status: "success", message: enabled ? "자동 동기화를 켰습니다." : "자동 동기화를 껐습니다." };
+}
+
+export async function resumeAutoSyncAction(): Promise<FormState> {
+  const user = await requireUser();
+  if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
+  if (!(await updateAutoSync(user.id, { auto_sync: true, auto_sync_failures: 0, auto_sync_paused_at: null }))) {
+    return { status: "error", message: "먼저 쿠팡 계정을 연결해 주세요." };
+  }
+  revalidateIntegrationViews();
+  return { status: "success", message: "자동 동기화를 다시 시작했습니다." };
+}
+
+/**
+ * Test button: runs the same automatic path the scheduler uses (failure
+ * counting, retry labels, pausing), right now, for this user only.
+ * Runs regardless of whether a run is "due".
+ */
+export async function runAutoSyncNowAction(): Promise<FormState> {
+  const user = await requireUser();
+  if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
+  const state = await guarded("auto sync now", async () => {
+    // Stop at the first problem so one click counts as at most one failed attempt.
+    const products = await runAutoSyncForUser(user.id, "products");
+    if (products.result !== "success") return { status: "error", message: products.message };
+    const orders = await runAutoSyncForUser(user.id, "orders");
+    if (orders.result !== "success") return { status: "error", message: orders.message };
+    return { status: "success", message: `자동 동기화 테스트 완료. 상품: ${products.message} 주문: ${orders.message}` };
+  });
+  revalidateIntegrationViews();
+  revalidatePath("/orders");
+  revalidatePath("/inventory");
+  revalidatePath("/reorder");
+  revalidatePath("/products", "layout");
+  return state;
+}
+
+// ---------------------------------------------------------------------
+// Test data cleanup (Mock orders and options). Runs with the user's own
+// session; the database function checks the caller is this user.
+// ---------------------------------------------------------------------
+
+export async function purgeTestDataAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (String(formData.get("confirm") ?? "").trim() !== PURGE_CONFIRM_WORD) {
+    return { status: "error", message: `확인을 위해 '${PURGE_CONFIRM_WORD}'를 정확히 입력해 주세요.` };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("purge_test_data", { p_user_id: user.id });
+  if (error) {
+    console.error("[integrations] purge test data failed", error.code);
+    return { status: "error", message: GENERIC_ERROR };
+  }
+  const r = (data ?? {}) as { orders?: number; items?: number; products_restored?: number };
+  revalidateIntegrationViews();
+  revalidatePath("/orders");
+  revalidatePath("/inventory");
+  revalidatePath("/reorder");
+  revalidatePath("/products", "layout");
+  const n = (v: number | undefined) => (v ?? 0).toLocaleString("ko-KR");
+  return {
+    status: "success",
+    message: `테스트 데이터를 삭제했습니다. 주문 ${n(r.orders)}건, 쿠팡 옵션 ${n(r.items)}개를 지우고, 상품 ${n(r.products_restored)}개의 재고를 테스트 전으로 되돌렸습니다.`,
+  };
 }

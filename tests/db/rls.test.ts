@@ -28,11 +28,11 @@ run("database: RLS, constraints and stock ledger", () => {
     );
 
   // ---------------------------------------------------------------- signup
-  it("creates a profile and a free subscription on signup", async () => {
+  it("creates a profile and a Basic (trialing) subscription on signup", async () => {
     const p = await db.query(`select business_name from public.profiles where user_id = $1`, [alice]);
     expect(p.rows[0].business_name).toBe("앨리스상점");
     const s = await db.query(`select plan_id, status from public.subscriptions where user_id = $1`, [bob]);
-    expect(s.rows[0]).toEqual({ plan_id: "free", status: "active" });
+    expect(s.rows[0]).toEqual({ plan_id: "basic", status: "trialing" });
   });
 
   // ---------------------------------------------------------------- isolation
@@ -56,7 +56,7 @@ run("database: RLS, constraints and stock ledger", () => {
       /permission denied/,
     );
     const plans = await as(db, "anon", null, () => db.query(`select id from public.plans order by sort_order`));
-    expect(plans.rows.map((r) => r.id)).toEqual(["free", "starter", "pro"]);
+    expect(plans.rows.map((r) => r.id)).toEqual(["basic", "pro"]);
   });
 
   it("a user cannot create rows for another user", async () => {
@@ -86,23 +86,41 @@ run("database: RLS, constraints and stock ledger", () => {
 
   it("enforces the plan product limit in the database", async () => {
     const carol = await createUser(db, "carol@example.com");
-    // Free plan allows 10 products.
+    // Basic allows 50 products.
     await as(
       db,
       "authenticated",
       carol,
       async () => {
-        for (let i = 1; i <= 10; i++) await insertProduct(carol, `C-${i}`);
+        for (let i = 1; i <= 50; i++) await insertProduct(carol, `C-${i}`);
       },
       true,
     );
-    await expect(as(db, "authenticated", carol, () => insertProduct(carol, "C-11"))).rejects.toThrow(
+    await expect(as(db, "authenticated", carol, () => insertProduct(carol, "C-51"))).rejects.toThrow(
       /PLAN_PRODUCT_LIMIT_REACHED/,
     );
 
-    // Upgrading (server-side) raises the limit without code changes.
-    await db.query(`update public.subscriptions set plan_id = 'starter' where user_id = $1`, [carol]);
-    await as(db, "authenticated", carol, () => insertProduct(carol, "C-11"));
+    // Pro (server-side change) is unlimited.
+    await db.query(`update public.subscriptions set plan_id = 'pro' where user_id = $1`, [carol]);
+    await as(
+      db,
+      "authenticated",
+      carol,
+      async () => {
+        for (let i = 51; i <= 60; i++) await insertProduct(carol, `C-${i}`);
+      },
+      true,
+    );
+  });
+
+  it("offers exactly Basic 9,900원/50 and Pro 19,900원/unlimited", async () => {
+    const { rows } = await as(db, "anon", null, () =>
+      db.query(`select id, price_krw, max_products from public.plans order by sort_order`),
+    );
+    expect(rows).toEqual([
+      { id: "basic", price_krw: 9900, max_products: 50 },
+      { id: "pro", price_krw: 19900, max_products: null },
+    ]);
   });
 
   // ---------------------------------------------------------------- privileges

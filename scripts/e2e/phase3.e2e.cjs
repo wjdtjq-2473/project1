@@ -3,6 +3,9 @@
 // Usage: node scripts/e2e/phase3.e2e.cjs [screenshotDir]
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const { Client } = require("pg");
+
+const DB_URL = process.env.E2E_DB_URL ?? "postgres://postgres@127.0.0.1:54329/sp_e2e";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const SHOTS = process.argv[2];
@@ -135,17 +138,27 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
     const r = await a.goto(`${BASE}${path}`);
     assert.equal(r.status(), 200, path);
   }
-  assert.match(await (await a.goto(`${BASE}/billing`), a.textContent("body")), /14,900원/);
-  ok("inventory, billing (prices from DB), and coming-soon pages render");
+  assert.match(await (await a.goto(`${BASE}/billing`), a.textContent("body")), /9,900원[\s\S]*19,900원[\s\S]*상품 무제한 등록/);
+  ok("inventory, billing (Basic/Pro prices from DB), reorder pages render");
 
-  // Plan limit: free = 10 products.
-  for (let i = 4; i <= 10; i++) {
-    await createProduct(a, { name: `상품 ${i}`, sku: `P-${i}` });
-    await a.waitForURL(/notice=created/);
-  }
+  // Plan limit: Basic = 50 products. Fill up to 50 directly in the DB (the
+  // limit trigger still runs), then check the UI blocks the 51st.
+  const db = new Client({ connectionString: DB_URL });
+  await db.connect();
+  const { rows: [{ id: uidA }] } = await db.query("select id from auth.users where email = $1", [`seller-a-${stamp}@example.com`]);
+  await db.query(
+    `insert into public.products (user_id, name, sku, current_stock)
+     select $1, '상품 ' || g, 'P-' || g, 0 from generate_series(4, 50) g`,
+    [uidA],
+  );
+  await assert.rejects(
+    db.query("insert into public.products (user_id, name, sku) values ($1, '초과', 'P-51')", [uidA]),
+    /PLAN_PRODUCT_LIMIT_REACHED/,
+  );
+  await db.end();
   await a.goto(`${BASE}/products/new`);
-  await a.waitForSelector("text=최대 10개까지 등록할 수 있습니다");
-  ok("free plan limit: 11th product blocked in UI");
+  await a.waitForSelector("text=최대 50개까지 등록할 수 있습니다");
+  ok("Basic plan limit: 51st product blocked in DB and UI");
 
   // Data isolation: a second seller cannot see seller A's product.
   const ctxB = await browser.newContext();

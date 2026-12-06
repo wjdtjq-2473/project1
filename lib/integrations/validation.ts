@@ -27,3 +27,6 @@ export const connectionSchema = z
 export type ConnectionInput = z.infer<typeof connectionSchema>;
 
 export const uuidSchema = z.uuid();
+
+/** Word the user types to confirm deleting test data. */
+export const PURGE_CONFIRM_WORD = "삭제";

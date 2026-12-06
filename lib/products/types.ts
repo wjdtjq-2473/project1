@@ -21,7 +21,7 @@ export type StockMovement = {
   product_id: string;
   quantity_delta: number;
   stock_after: number;
-  reason: "initial" | "manual_adjust" | "sale" | "cancel" | "return_restock";
+  reason: "initial" | "manual_adjust" | "sale" | "cancel" | "return_restock" | "test_cleanup";
   note: string | null;
   created_at: string;
   products?: { name: string; option_name: string | null } | null;
@@ -39,6 +39,7 @@ export const MOVEMENT_REASON_LABELS: Record<StockMovement["reason"], string> = {
   sale: "판매",
   cancel: "주문 취소",
   return_restock: "반품 입고",
+  test_cleanup: "테스트 데이터 정리",
 };
 
 export const PRODUCT_COLUMNS =

@@ -18,6 +18,7 @@ import { getDailySales } from "@/lib/data/orders";
 import { getDashboardSummary, listStockMovements } from "@/lib/data/products";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { INTEGRATION_STATUS } from "@/lib/integrations/types";
+import { formatProductLimit } from "@/lib/plans";
 import { firstValues } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "대시보드" };
@@ -67,7 +68,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
         <div>
           <h1 className="text-2xl font-bold">{profile?.business_name ? `${profile.business_name}님, 안녕하세요` : "안녕하세요"}</h1>
           <p className="mt-1 text-sm text-navy-500">
-            {plan?.name ?? "-"} 요금제 · 상품 {formatNumber(summary.productCount)} / {formatNumber(plan?.max_products ?? 0)}개
+            {plan?.name ?? "-"} 요금제 · 상품 {formatNumber(summary.productCount)} / {formatProductLimit(plan?.max_products)}
           </p>
         </div>
         <ButtonLink href="/products/new" variant="secondary">상품 추가</ButtonLink>
@@ -137,7 +138,14 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="발주 추천">
+        <Card
+          title="발주 추천"
+          actions={
+            <Link href="/reorder" className="text-sm font-medium text-brand-600 hover:underline">
+              전체 보기
+            </Link>
+          }
+        >
           {!hasSalesData ? (
             <Pending>주문을 불러오면 추천 발주량이 계산됩니다.</Pending>
           ) : needsOrder.length === 0 ? (

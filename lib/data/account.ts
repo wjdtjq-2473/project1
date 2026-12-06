@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 
 export type Profile = { business_name: string | null; contact_name: string | null };
-export type PlanInfo = { plan_id: string; status: string; name: string; max_products: number; price_krw: number };
+export type PlanInfo = { plan_id: string; status: string; name: string; max_products: number | null; price_krw: number };
 
 /** Profile of the signed-in user (RLS limits the query to their own row). */
 export async function getMyProfile(userId: string): Promise<Profile | null> {
@@ -26,13 +26,13 @@ export async function getMyPlan(userId: string): Promise<PlanInfo | null> {
   if (error) throw new Error("PLAN_LOAD_FAILED");
   if (!data) return null;
   const plan = (Array.isArray(data.plans) ? data.plans[0] : data.plans) as
-    | { name: string; max_products: number; price_krw: number }
+    | { name: string; max_products: number | null; price_krw: number }
     | null;
   return {
     plan_id: data.plan_id,
     status: data.status,
     name: plan?.name ?? data.plan_id,
-    max_products: plan?.max_products ?? 0,
+    max_products: plan ? plan.max_products : 0,
     price_krw: plan?.price_krw ?? 0,
   };
 }
@@ -41,7 +41,7 @@ export type PublicPlan = {
   id: string;
   name: string;
   price_krw: number;
-  max_products: number;
+  max_products: number | null;
   features: Record<string, boolean>;
 };
 
