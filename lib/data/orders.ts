@@ -14,7 +14,7 @@ export type OrderListQuery = {
 };
 
 const LINE_COLUMNS =
-  "id, quantity, status, ordered_at, vendor_item_id, product_id, sale_applied, return_restocked, orders(external_order_id, data_source), coupang_items(item_name, option_name), products(id, name, option_name, tracking_started_at)";
+  "id, quantity, canceled_quantity, status, ordered_at, vendor_item_id, product_id, sale_applied, return_restocked, orders(external_order_id, data_source), coupang_items(item_name, option_name), products(id, name, option_name, tracking_started_at)";
 
 const one = <T,>(v: unknown): T | null => (Array.isArray(v) ? (v[0] ?? null) : ((v as T) ?? null));
 

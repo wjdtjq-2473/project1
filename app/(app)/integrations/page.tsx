@@ -14,6 +14,7 @@ import {
 } from "@/app/(app)/integrations/actions";
 import { ActionButton } from "@/components/integrations/action-button";
 import { ConnectionForm } from "@/components/integrations/connection-form";
+import { KeyExpiryAlert, keyExpiryText } from "@/components/integrations/key-expiry";
 import { CoupangItemTable } from "@/components/integrations/coupang-item-table";
 import { PurgeTestDataForm } from "@/components/integrations/purge-test-data-form";
 import { Alert } from "@/components/ui/alert";
@@ -24,6 +25,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { requireUser } from "@/lib/auth/session";
 import { MOCK_VENDOR_API_ERROR, MOCK_VENDOR_AUTH_ERROR } from "@/lib/coupang/mock";
+import { isLiveBetaEnabled } from "@/lib/coupang/provider";
 import {
   COUPANG_ITEM_PAGE_SIZE,
   countCoupangItems,
@@ -92,6 +94,28 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
         </Alert>
       )}
 
+      {mode === "live" && (
+        <Alert tone={isLiveBetaEnabled() ? "info" : "error"}>
+          <p className="font-semibold">실제 쿠팡 연동 모드 · 검증 전(베타)</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>쿠팡 공식 문서대로 만들었지만, 실제 판매자 계정으로는 아직 확인하지 못했습니다(쿠팡은 테스트 환경을 제공하지 않습니다).</li>
+            <li>상품·주문·취소·반품 정보를 <strong>읽기만</strong> 합니다. 쿠팡의 재고·가격·판매 상태·주문 처리는 절대 바꾸지 않습니다.</li>
+            <li>
+              쿠팡은 <strong>등록된 IP에서 온 요청만</strong> 받습니다. 이 서버의 IP가 WING의 API 연동 정보에 등록되어 있지 않으면 &lsquo;등록되지 않은
+              IP&rsquo; 오류가 납니다.
+            </li>
+            <li>API 키는 180일마다 만료됩니다.</li>
+            {!isLiveBetaEnabled() && (
+              <li>
+                지금은 꺼져 있습니다. 서버 설정에 <code className="font-mono">COUPANG_LIVE_BETA=true</code>를 넣어야 사용할 수 있습니다.
+              </li>
+            )}
+          </ul>
+        </Alert>
+      )}
+
+      {hasSavedKeys && <KeyExpiryAlert expiresAt={integration?.key_expires_at ?? null} estimated={integration?.key_expiry_estimated ?? false} />}
+
       {!configured && (
         <Alert tone="error">
           <p className="font-semibold">서버 설정이 필요합니다.</p>
@@ -111,6 +135,12 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
             </dd>
             <dt className="text-navy-500">마지막 확인</dt>
             <dd className="text-navy-900">{formatDateTime(integration?.last_tested_at)}</dd>
+            {hasSavedKeys && (
+              <>
+                <dt className="text-navy-500">키 만료일</dt>
+                <dd className="text-navy-900">{keyExpiryText(integration?.key_expires_at ?? null, integration?.key_expiry_estimated ?? false)}</dd>
+              </>
+            )}
             {integration?.last_error && (
               <>
                 <dt className="text-navy-500">오류 내용</dt>
@@ -123,6 +153,7 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
             vendorId={integration?.vendor_id ?? null}
             hasSavedKeys={hasSavedKeys}
             disabled={!configured}
+            keyExpiresAt={integration && !integration.key_expiry_estimated ? integration.key_expires_at : null}
           />
           <p className="mt-4 text-xs text-navy-500">
             입력한 키는 서버에서 암호화되어 저장되며, 이 화면을 포함해 브라우저로 다시 보내지 않습니다. 쿠팡의 판매 재고는 절대 변경하지 않습니다.

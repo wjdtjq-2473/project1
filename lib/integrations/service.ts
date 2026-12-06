@@ -1,11 +1,11 @@
 import "server-only";
 import { getCoupangProvider } from "@/lib/coupang/provider";
 import { COUPANG_MESSAGES, CoupangError } from "@/lib/coupang/errors";
-import type { CoupangCredentials } from "@/lib/coupang/types";
+import type { CoupangCredentials, ProviderLineChange } from "@/lib/coupang/types";
 import { credentialContext, decryptSecret, encryptSecret } from "@/lib/crypto/credentials";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { type CoupangMode, getCoupangMode, getCredentialsEncryptionKey } from "@/lib/env.server";
-import type { ConnectionInput } from "@/lib/integrations/validation";
+import { type ConnectionInput, KEY_VALID_DAYS } from "@/lib/integrations/validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -122,6 +122,15 @@ export async function saveAndTestConnection(userId: string, input: ConnectionInp
     status: "checking",
     last_error: null,
   };
+
+  // Key expiry: the date the user entered, else (new keys only) an estimate of saved date + 180 days.
+  if (input.keyExpiresAt) {
+    row.key_expires_at = input.keyExpiresAt;
+    row.key_expiry_estimated = false;
+  } else if (replacingKeys) {
+    row.key_expires_at = new Date(Date.now() + 9 * 3_600_000 + KEY_VALID_DAYS * 86_400_000).toISOString().slice(0, 10);
+    row.key_expiry_estimated = true;
+  }
 
   if (replacingKeys) {
     const { key, version } = getCredentialsEncryptionKey();
@@ -312,6 +321,71 @@ export function syncProducts(userId: string, trigger: Trigger = "manual", attemp
   });
 }
 
+type StoredLine = { id: string; quantity: number; canceled_quantity: number; status: string; vendor_item_id: string; external_line_id: string; orders: { external_order_id: string } | { external_order_id: string }[] | null };
+
+/**
+ * Applies cancel / return changes to already-stored lines of the same order
+ * and option. Cancel counts are spread over that option's lines (in line
+ * order) and never lower what is already recorded. "returned" is never
+ * turned back into "return_requested", and canceled lines are left alone.
+ * Returns how many lines changed.
+ */
+export function planLineChanges(lines: StoredLine[], changes: ProviderLineChange[]) {
+  const orderOf = (l: StoredLine) => (Array.isArray(l.orders) ? l.orders[0] : l.orders)?.external_order_id;
+  const updates = new Map<string, { canceled_quantity?: number; status?: string }>();
+  for (const c of changes) {
+    const matching = lines
+      .filter((l) => orderOf(l) === c.orderId && l.vendor_item_id === c.vendorItemId)
+      .sort((a, b) => a.external_line_id.localeCompare(b.external_line_id));
+    if (c.kind === "cancel") {
+      let remaining = c.count;
+      for (const l of matching) {
+        const take = Math.min(l.quantity, remaining);
+        remaining -= take;
+        const next = Math.max(l.canceled_quantity, take);
+        if (next !== l.canceled_quantity) {
+          const u = { ...updates.get(l.id), canceled_quantity: next };
+          if (next >= l.quantity) u.status = "canceled";
+          updates.set(l.id, u);
+        }
+      }
+    } else {
+      for (const l of matching) {
+        if (l.status === "canceled" || l.status === "returned" || l.status === c.kind) continue;
+        updates.set(l.id, { ...updates.get(l.id), status: c.kind });
+      }
+    }
+  }
+  return updates;
+}
+
+async function applyLineChanges(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string,
+  mode: CoupangMode,
+  changes: ProviderLineChange[],
+): Promise<number> {
+  if (changes.length === 0) return 0;
+  const orderIds = [...new Set(changes.map((c) => c.orderId))];
+  const lines: StoredLine[] = [];
+  for (const part of chunks(orderIds, 200)) {
+    const { data, error } = await admin
+      .from("order_items")
+      .select("id, quantity, canceled_quantity, status, vendor_item_id, external_line_id, orders!inner(external_order_id, data_source)")
+      .eq("user_id", userId)
+      .eq("orders.data_source", mode)
+      .in("orders.external_order_id", part);
+    if (error) throw new Error(`ORDER_ITEMS_LOAD_FAILED:${error.code}`);
+    lines.push(...((data ?? []) as unknown as StoredLine[]));
+  }
+  const updates = planLineChanges(lines, changes);
+  for (const [id, values] of updates) {
+    const { error } = await admin.from("order_items").update(values).eq("id", id).eq("user_id", userId);
+    if (error) throw new Error(`ORDER_ITEMS_UPDATE_FAILED:${error.code}`);
+  }
+  return updates.size;
+}
+
 /** How far back each order sync looks (status changes such as returns arrive late). */
 export const ORDER_SYNC_DAYS = 30;
 
@@ -370,6 +444,7 @@ export function syncOrders(userId: string, trigger: Trigger = "manual", attempt 
           external_line_id: l.lineId,
           vendor_item_id: l.vendorItemId,
           quantity: l.quantity,
+          canceled_quantity: Math.max(0, Math.min(l.quantity, l.canceledQuantity)),
           status: l.status,
           raw_status: l.rawStatus,
           ordered_at: o.orderedAt,
@@ -380,6 +455,10 @@ export function syncOrders(userId: string, trigger: Trigger = "manual", attempt 
       const { error } = await admin.from("order_items").upsert(part, { onConflict: "order_id,external_line_id" });
       if (error) throw new Error(`ORDER_ITEMS_UPSERT_FAILED:${error.code}`);
     }
+
+    // Cancels / returns reported by a separate API (live provider); applied to stored lines only.
+    const changes = await getCoupangProvider(mode).listOrderChanges(credentials, { from, to });
+    const changedLines = await applyLineChanges(admin, userId, mode, changes);
 
     const { data: applied, error: reconcileError } = await admin.rpc("reconcile_order_stock", { p_user_id: userId });
     if (reconcileError) throw new Error(`RECONCILE_FAILED:${reconcileError.code}`);
@@ -392,6 +471,7 @@ export function syncOrders(userId: string, trigger: Trigger = "manual", attempt 
       .gte("ordered_at", from.toISOString());
 
     const parts = [`주문 ${fmt(orders.length)}건을 불러왔고, 재고 변동 ${fmt(Number(applied ?? 0))}건을 반영했습니다.`];
+    if (changedLines > 0) parts.push(`취소·반품 정보로 주문 ${fmt(changedLines)}줄을 갱신했습니다.`);
     if (unknownOptionLines > 0) {
       parts.push(`쿠팡 상품 목록에 없는 옵션의 주문이 ${fmt(unknownOptionLines)}건 있습니다. '상품 불러오기'를 먼저 실행해 주세요.`);
     } else if ((unlinkedCount ?? 0) > 0) {

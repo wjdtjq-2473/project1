@@ -12,6 +12,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getMyPlan, getMyProfile } from "@/lib/data/account";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { ForecastBadge } from "@/components/inventory/forecast-badge";
+import { KeyExpiryAlert } from "@/components/integrations/key-expiry";
 import { getForecasts } from "@/lib/data/inventory";
 import { getMyIntegration } from "@/lib/data/integrations";
 import { getDailySales } from "@/lib/data/orders";
@@ -64,6 +65,9 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   return (
     <div className="space-y-6">
       {sp.notice === "password-updated" && <Alert tone="success">비밀번호가 변경되었습니다.</Alert>}
+      {integration && integration.status !== "disconnected" && (
+        <KeyExpiryAlert expiresAt={integration.key_expires_at} estimated={integration.key_expiry_estimated} />
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">{profile?.business_name ? `${profile.business_name}님, 안녕하세요` : "안녕하세요"}</h1>

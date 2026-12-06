@@ -4,6 +4,7 @@ import type { OrderLineStatus } from "@/lib/coupang/types";
 export type OrderLine = {
   id: string;
   quantity: number;
+  canceled_quantity: number;
   status: OrderLineStatus;
   ordered_at: string;
   vendor_item_id: string;
@@ -30,6 +31,7 @@ export function stockEffect(line: OrderLine): { label: string; tone: BadgeTone }
   if (line.sale_applied) {
     if (line.status === "canceled") return { label: `차감 후 복구`, tone: "gray" };
     if (line.return_restocked) return { label: `재입고 완료`, tone: "green" };
+    if (line.canceled_quantity > 0) return { label: `-${line.quantity} 차감 · ${line.canceled_quantity}개 취소 복구`, tone: "amber" };
     return { label: `-${line.quantity} 차감`, tone: "amber" };
   }
   if (line.return_restocked) return { label: "재입고 완료", tone: "green" };

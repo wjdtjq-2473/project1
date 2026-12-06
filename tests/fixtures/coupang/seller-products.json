@@ -1,0 +1,41 @@
+{
+  "_source": "https://developers.coupang.com/ko/api/products/product-list-paging-query?market=KR",
+  "_note": "Verbatim response example from Coupang's official API docs (sample data).",
+  "response": {
+    "code": "SUCCESS",
+    "message": "",
+    "nextToken": "2",
+    "data": [
+      {
+        "sellerProductId": 239092172,
+        "sellerProductName": "R07 헬로키티 미니낚시놀이",
+        "displayCategoryCode": 77413,
+        "categoryId": 2102,
+        "productId": 14784194,
+        "vendorId": "XXXXXXXX",
+        "mdId": "harry867@",
+        "mdName": null,
+        "saleStartedAt": "2017-02-14T06:00:00",
+        "saleEndedAt": "2099-12-31T00:00:00",
+        "brand": "상세설명별도참조",
+        "statusName": "승인완료",
+        "createdAt": "2017-02-13T02:09:47"
+      },
+      {
+        "sellerProductId": 239092161,
+        "sellerProductName": "R07 러닝리소스 손가락 지시봉 (10개 세트) (LER2657) - 러닝리소스 지시봉 손가락 포인터 장난감",
+        "displayCategoryCode": 77413,
+        "categoryId": 2102,
+        "productId": 14784126,
+        "vendorId": "XXXXXXXX",
+        "mdId": "harry867@",
+        "mdName": null,
+        "saleStartedAt": "2017-02-14T06:00:00",
+        "saleEndedAt": "2099-12-31T00:00:00",
+        "brand": "상세설명별도참조",
+        "statusName": "승인완료",
+        "createdAt": "2017-02-13T02:09:46"
+      }
+    ]
+  }
+}

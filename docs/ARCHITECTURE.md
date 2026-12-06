@@ -105,6 +105,22 @@ lib/inventory      재고 계산 순수 함수
   **스케줄러(예: Vercel Cron) 연결은 PHASE 8**에서 공식 문서 확인 후. 지금은 '지금 자동 동기화 실행(테스트)' 버튼으로만 실행.
 - 목록 조회는 1,000행씩 나눠 읽음 (Supabase API 한 번 응답 최대 행 수 대비, Pro 무제한 대응).
 
+## 실제 쿠팡 연동 (PHASE 7, 검증 전 베타)
+- 근거: `docs/COUPANG_API_NOTES.md` (공식 문서 확인 결과표). 문서에 없는 필드·주소는 쓰지 않음.
+- 켜는 조건: `COUPANG_MODE=live` **그리고** `COUPANG_LIVE_BETA=true`. 아니면 요청을 보내지 않고 안내 문구만 반환.
+- `lib/coupang/signing.ts`: 공식 예제와 같은 HMAC (테스트 값은 공식 Python 예제 로직으로 따로 계산).
+- `lib/coupang/http.ts`: **GET만**, 허용 경로 4개(상품 목록·상세, 발주서, 반품/취소 요청)만. 재고·가격·판매상태·주문 처리 API는 보낼 수 없음.
+  429/5xx/네트워크 오류는 최대 3번(Retry-After 존중), 401→인증 오류, 403 "Not allowed IP"→IP 안내. 응답 본문·키는 오류/로그에 넣지 않음.
+  16자리 이상 정수는 문자열로 읽음 (공식 예시 shipmentBoxId가 JS 숫자 한계를 넘음).
+- `lib/coupang/live.ts`: 발주서는 상태 6개를 따로 조회(31일 창, nextToken), 줄 = (shipmentBoxId, vendorItemId).
+  수량 = shippingCount, 취소 = cancelCount(확정분만). 반품/취소 요청 목록은 7일 창으로 조회해 기존 줄에 반영.
+  구매자 이름·전화·주소는 읽지 않음.
+- 부분 취소: `order_items.canceled_quantity`. 판매는 전체 수량 1회 차감, 취소분은 누적 목표치마다 1회 복구
+  (`cancel:<줄>:<누적>`), 줄어든 값은 무시. 통계·반품 재입고는 취소분 제외.
+- API 키 만료일: 입력값 또는 저장일+180일(추정). 14일 전부터 대시보드·연동 화면에 경고.
+- 고정 IP: 쿠팡은 등록 IP만 허용 (자체개발 최대 10개, 연동업체 최대 20개). Vercel 서버리스는 고정 IP가 없으므로
+  실제 운영 전에 고정 IP 워커/프록시가 필요 (PHASE 8에서 결정).
+
 ## 보안 계층 (3중)
 1. **proxy.ts**: 로그인 안 한 사용자를 로그인 화면으로 보냄 (편의 기능)
 2. **requireUser()**: 모든 보호 페이지와 Server Action에서 Supabase Auth 서버로 사용자 재확인
@@ -126,6 +142,7 @@ lib/inventory      재고 계산 순수 함수
 - `scripts/e2e/phase3.e2e.cjs`: 실제 브라우저(Playwright)로 회원가입~상품 관리 전 과정 자동 확인
 - `scripts/e2e/phase4.e2e.cjs`: 쿠팡 Mock 연결·오류·동기화·연결/해제·사용자 격리·키 유출 여부 확인
 - `scripts/e2e/phase5.e2e.cjs`: 주문 동기화 → 재고 차감·중복 방지·등록 전 주문 제외·반품 재입고·예측·대시보드 그래프
+- `scripts/e2e/phase7.e2e.cjs`: 부분 취소 반영·표시, 키 만료일 표시/경고/추정, `--live-off`로 실제 모드 안전장치 확인
 - `scripts/e2e/phase6.e2e.cjs`: 요금제·발주 추천·CSV(수식 방지)·자동 동기화(재시도·일시 중지·cron 인증)·테스트 데이터 정리·사용자 격리
 
 ## 배포와 고정 IP (설계 방향)

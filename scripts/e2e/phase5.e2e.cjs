@@ -81,7 +81,7 @@ async function signup(page, email, business) {
 
   // Expected stock from the stored lines: only tracked, non-canceled lines deduct.
   const { rows: [exp] } = await db.query(
-    `select coalesce(sum(oi.quantity) filter (where oi.status <> 'canceled' and oi.ordered_at >= p.tracking_started_at), 0)::int as deducted,
+    `select coalesce(sum(oi.quantity - oi.canceled_quantity) filter (where oi.status <> 'canceled' and oi.ordered_at >= p.tracking_started_at), 0)::int as deducted,
             count(*) filter (where oi.ordered_at < p.tracking_started_at)::int as before_tracking,
             count(*)::int as lines
        from public.order_items oi join public.products p on p.id = oi.product_id
@@ -139,7 +139,7 @@ async function signup(page, email, business) {
   const { rows: [line] } = await db.query(
     `update public.order_items set status = 'returned'
       where id = (select id from public.order_items where user_id = $1 and sale_applied and status <> 'canceled' order by ordered_at desc limit 1)
-      returning id, quantity`,
+      returning id, quantity - canceled_quantity as quantity`,
     [userId],
   );
   await a.goto(`${BASE}/orders?status=return`);

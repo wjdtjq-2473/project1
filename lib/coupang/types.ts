@@ -1,9 +1,9 @@
 /**
  * StockPilot's INTERNAL shapes for Coupang data.
  *
- * These are not Coupang API response formats. The live provider (PHASE 7)
- * will map the official responses into these shapes once the official
- * documentation has been checked. Mock data is written in these shapes too.
+ * These are not Coupang API response formats. The live provider
+ * (lib/coupang/live.ts) maps the official responses into these shapes,
+ * following docs/COUPANG_API_NOTES.md. Mock data uses these shapes too.
  */
 
 export type CoupangCredentials = {
@@ -35,6 +35,11 @@ export type ProviderOrderLine = {
   lineId: string;
   vendorItemId: string;
   quantity: number;
+  /**
+   * Units of this line whose cancellation is confirmed (0..quantity).
+   * A partial cancel keeps the line's status; a full cancel is status "canceled".
+   */
+  canceledQuantity: number;
   status: OrderLineStatus;
   /** Provider's own status text, kept for reference only. */
   rawStatus: string | null;
@@ -50,6 +55,18 @@ export type ProviderOrder = {
 
 export type OrderRange = { from: Date; to: Date };
 
+/**
+ * A change reported separately from the order list (Coupang lists cancels
+ * and returns in their own API). Applied only to lines already stored.
+ * `count` is the total confirmed units for that order + option.
+ */
+export type ProviderLineChange = {
+  orderId: string;
+  vendorItemId: string;
+  kind: "cancel" | "return_requested" | "returned";
+  count: number;
+};
+
 export interface CoupangProvider {
   readonly mode: "mock" | "live";
   /** Resolves when the credentials work; throws a CoupangError otherwise. */
@@ -58,4 +75,6 @@ export interface CoupangProvider {
   listProducts(credentials: CoupangCredentials): Promise<ProviderProductItem[]>;
   /** Orders placed within the range (inclusive from, exclusive to). */
   listOrders(credentials: CoupangCredentials, range: OrderRange): Promise<ProviderOrder[]>;
+  /** Cancels and returns received within the range (empty for providers that put them in listOrders). */
+  listOrderChanges(credentials: CoupangCredentials, range: OrderRange): Promise<ProviderLineChange[]>;
 }

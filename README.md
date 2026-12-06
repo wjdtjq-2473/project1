@@ -2,8 +2,9 @@
 
 쿠팡 판매자를 위한 재고 관리 · 발주 추천 SaaS (개발 중)
 
-> 현재 상태: **PHASE 6 (발주 추천 · CSV · 자동 동기화 준비 · 테스트 데이터 정리 — 테스트(Mock) 모드)** 완료.
-> 실제 쿠팡 API 연동(PHASE 7), 결제와 자동 실행 스케줄러 연결(PHASE 8)은 아직 제공되지 않습니다.
+> 현재 상태: **PHASE 7 (실제 쿠팡 API 연동 준비 — 검증 전 베타)** 완료. 기본은 테스트(Mock) 모드입니다.
+> 실제 연동은 공식 문서대로 만들었지만 실제 판매자 계정으로 확인하지 못해 `COUPANG_LIVE_BETA=true`일 때만 켜집니다.
+> 결제와 자동 실행 스케줄러 연결, 고정 IP 구성은 PHASE 8에서 진행합니다.
 
 ## 기술 스택
 Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL, Auth) · Vitest

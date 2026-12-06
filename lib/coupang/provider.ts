@@ -1,13 +1,18 @@
 import { coupangError } from "./errors";
+import { createLiveProvider } from "./live";
 import { mockCoupangProvider } from "./mock";
 import type { CoupangProvider } from "./types";
 
 /**
- * Placeholder for the real Coupang Open API client. It is implemented in
- * PHASE 7, only after the official documentation (endpoints, HMAC signing,
- * parameters, response fields, rate limits, IP allow-listing) is verified.
+ * The real provider is built from the official docs but has not been tested
+ * against a real seller account yet (Coupang has no test environment). It
+ * therefore needs a second, explicit switch: COUPANG_LIVE_BETA=true.
  */
-const liveCoupangProvider: CoupangProvider = {
+export function isLiveBetaEnabled(): boolean {
+  return process.env.COUPANG_LIVE_BETA === "true";
+}
+
+const disabledLiveProvider: CoupangProvider = {
   mode: "live",
   async testConnection() {
     throw coupangError("not_available");
@@ -18,8 +23,12 @@ const liveCoupangProvider: CoupangProvider = {
   async listOrders() {
     throw coupangError("not_available");
   },
+  async listOrderChanges() {
+    throw coupangError("not_available");
+  },
 };
 
 export function getCoupangProvider(mode: "mock" | "live"): CoupangProvider {
-  return mode === "live" ? liveCoupangProvider : mockCoupangProvider;
+  if (mode !== "live") return mockCoupangProvider;
+  return isLiveBetaEnabled() ? createLiveProvider() : disabledLiveProvider;
 }

@@ -16,10 +16,12 @@ export type Integration = {
   auto_sync_paused_at: string | null;
   last_order_synced_at: string | null;
   last_product_synced_at: string | null;
+  key_expires_at: string | null;
+  key_expiry_estimated: boolean;
 };
 
 export const INTEGRATION_COLUMNS =
-  "id, mode, status, vendor_id, last_tested_at, last_error, last_synced_at, auto_sync, auto_sync_failures, auto_sync_paused_at, last_order_synced_at, last_product_synced_at";
+  "id, mode, status, vendor_id, last_tested_at, last_error, last_synced_at, auto_sync, auto_sync_failures, auto_sync_paused_at, last_order_synced_at, last_product_synced_at, key_expires_at, key_expiry_estimated";
 
 export const SYNC_TRIGGER_LABELS: Record<"manual" | "schedule" | "retry", string> = {
   manual: "직접 실행",

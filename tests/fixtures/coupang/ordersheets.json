@@ -1,0 +1,108 @@
+{
+  "_source": "https://developers.coupang.com/ko/api/shipments/po-list-query-paging-by-day?market=KR",
+  "_note": "Verbatim response example from Coupang's official API docs (sample data).",
+  "response": {
+    "code": 200,
+    "message": "OK",
+    "data": [
+      {
+        "shipmentBoxId": "64253897***6401429",
+        "orderId": 22000009546234,
+        "orderedAt": "2025-01-15T14:17:13.973885-08:00",
+        "orderer": {
+          "name": "신*희",
+          "email": "",
+          "safeNumber": "+1(555)444-1234",
+          "ordererNumber": null
+        },
+        "paidAt": "2025-01-15T14:17:13.973885-08:00",
+        "status": "FINAL_DELIVERY",
+        "shippingPrice": {
+          "currencyCode": "KRW",
+          "units": 2500,
+          "nanos": 0
+        },
+        "remotePrice": null,
+        "remoteArea": false,
+        "parcelPrintMessage": "문 앞",
+        "splitShipping": false,
+        "ableSplitShipping": false,
+        "receiver": {
+          "name": "신*희",
+          "safeNumber": "+1(555)444-1234",
+          "receiverNumber": null,
+          "addr1": "경기 광명시 하안1동 두산트레지움아파트",
+          "addr2": "107동701호",
+          "postCode": "423-747",
+          "consigneePrimaryAddress": "address based on postcode"
+        },
+        "orderItems": [
+          {
+            "sequenceNo": "001",
+            "vendorItemPackageId": 0,
+            "vendorItemPackageName": "인디고뱅크키즈 기모 테잎배색 트레이닝 팬츠 IKTM17WG1",
+            "productId": 31846051,
+            "vendorItemId": 3242596358,
+            "vendorItemName": "인디고뱅크키즈 기모 테잎배색 트레이닝 팬츠 IKTM17WG1, 07 DARK GREY, 160호",
+            "shippingCount": 1,
+            "salesPrice": {
+              "currencyCode": "KRW",
+              "units": 19900,
+              "nanos": 0
+            },
+            "orderPrice": {
+              "currencyCode": "KRW",
+              "units": 19900,
+              "nanos": 0
+            },
+            "discountPrice": null,
+            "externalVendorSkuCode": "170816368810",
+            "sellerProductId": 80240831,
+            "sellerProductName": "인디고뱅크키즈 A5 기모 배색츄키니 IKTM17WG1",
+            "sellerProductItemName": "07 DARK GREY 160호",
+            "cancelCount": 0,
+            "holdCountForCancel": 0,
+            "estimatedShippingDate": "2017-10-16",
+            "plannedShippingDate": "",
+            "invoiceNumberUploadDate": "",
+            "pricingBadge": false,
+            "usedProduct": false,
+            "confirmDate": "2025-01-15T14:17:13.973885-08:00",
+            "deliveryChargeTypeName": "유료",
+            "productCategoryLevel1": "패션의류",
+            "productCategoryLevel2": "남성의류",
+            "canceled": false
+          }
+        ],
+        "overseaShippingInfoDto": {
+          "personalCustomsClearanceCode": "",
+          "ordererSsn": "",
+          "ordererPhoneNumber": "",
+          "oneTimePccc": "",
+          "otpNumber": null
+        },
+        "deliveryCompanyName": "CJ 대한통운",
+        "invoiceNumber": "340010913442",
+        "inTrasitDateTime": "2025-01-15T14:17:13.973885-08:00",
+        "deliveredDate": "2025-01-15T14:17:13.973885-08:00",
+        "refer": "안드로이드앱",
+        "shipmentType": "THIRD_PARTY",
+        "isCod": false,
+        "ecommerceTypeCode": "A",
+        "tradePartnerCode": "K26001277",
+        "tradePartnerName": "쿠팡 주식회사",
+        "seller": {
+          "sellerName": "TEST SELLER",
+          "sellerId": "C01234567",
+          "purchasingAgencyCode": "K26003052",
+          "purchasingAgencyName": "(주)뉴트리쿄스트"
+        },
+        "extraProperties": {
+          "sameDayShipping": "false",
+          "cutOffTimeHour": "0"
+        }
+      }
+    ],
+    "nextToken": "448537989"
+  }
+}

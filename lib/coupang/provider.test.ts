@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoupangError } from "./errors";
 import { MOCK_PRODUCTS, MOCK_VENDOR_API_ERROR, MOCK_VENDOR_AUTH_ERROR } from "./mock";
 import { getCoupangProvider } from "./provider";
@@ -29,11 +29,21 @@ describe("mock provider", () => {
 });
 
 describe("live provider", () => {
-  it("is not available until the official API is verified", async () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("stays off unless COUPANG_LIVE_BETA=true (no network call)", async () => {
+    vi.stubEnv("COUPANG_LIVE_BETA", "");
     const p = getCoupangProvider("live");
     const err = await p.testConnection(creds).catch((e) => e);
     expect(err).toBeInstanceOf(CoupangError);
     expect(err.kind).toBe("not_available");
     expect(err.message).not.toContain("sk");
+  });
+
+  it("is the real client when the beta switch is on", () => {
+    vi.stubEnv("COUPANG_LIVE_BETA", "true");
+    const p = getCoupangProvider("live");
+    expect(p.mode).toBe("live");
+    expect(typeof p.listOrderChanges).toBe("function");
   });
 });

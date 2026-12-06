@@ -74,6 +74,64 @@ run("database: orders → stock (PHASE 5)", () => {
     ).rows[0].id;
   });
 
+  // --- PHASE 7: partial cancels -------------------------------------------
+  const setCanceled = (lineId: string, n: number) =>
+    db.query(`update public.order_items set canceled_quantity = $1 where id = $2`, [n, lineId]);
+
+  it("partial cancels give back only the newly canceled units, once each", async () => {
+    const line = await addLine({ qty: 3 });
+    await reconcile();
+    expect(await stock()).toBe(17);
+    await setCanceled(line, 1);
+    expect(await reconcile()).toBe(1);
+    expect(await reconcile()).toBe(0);
+    expect(await stock()).toBe(18);
+    await setCanceled(line, 2);
+    await reconcile();
+    expect(await stock()).toBe(19);
+    await setCanceled(line, 1); // a lower count later is ignored (never deducted again)
+    await reconcile();
+    expect(await stock()).toBe(19);
+    await setCanceled(line, 3);
+    await setStatus(line, "canceled");
+    await reconcile();
+    expect(await stock()).toBe(20);
+    expect(await reasons()).toEqual(["initial:20", "sale:-3", "cancel:1", "cancel:1", "cancel:1"]);
+  });
+
+  it("a line partly canceled before it was applied: deducted, then the canceled part given back", async () => {
+    const line = await addLine({ qty: 3 });
+    await setCanceled(line, 1);
+    await reconcile();
+    expect(await stock()).toBe(18);
+    expect(await reconcile()).toBe(0);
+  });
+
+  it("PHASE 5 full-cancel rows count as already given back", async () => {
+    const line = await addLine({ qty: 2 });
+    await reconcile();
+    await db.query(`select public.stock_movement_internal($1, $2, 2, 'cancel', 'cancel:' || $3, $3::uuid)`, [alice, product, line]);
+    await db.query(`update public.order_items set status = 'canceled', canceled_quantity = 2 where id = $1`, [line]);
+    expect(await reconcile()).toBe(0);
+    expect(await stock()).toBe(20);
+  });
+
+  it("canceled units are not demand, and return restock skips them", async () => {
+    const line = await addLine({ qty: 3 });
+    await setCanceled(line, 1);
+    await reconcile();
+    const sales = await as(db, "authenticated", alice, () => db.query(`select units::int from public.product_sales_since(now() - interval '30 days')`));
+    expect(sales.rows[0].units).toBe(2);
+    await setStatus(line, "returned");
+    const after = await as(db, "authenticated", alice, async () => (await db.query(`select public.confirm_return_restock($1) as s`, [line])).rows[0].s, true);
+    expect(after).toBe(20); // 20 - 3 + 1 (cancel) + 2 (returned units)
+  });
+
+  it("canceled_quantity can never exceed the ordered quantity", async () => {
+    const line = await addLine({ qty: 2 });
+    await expect(setCanceled(line, 3)).rejects.toThrow(/order_items_canceled_quantity_check/);
+  });
+
   afterAll(async () => {
     await db?.end();
   });

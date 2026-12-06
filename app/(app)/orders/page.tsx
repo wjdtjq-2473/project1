@@ -146,7 +146,12 @@ export default async function OrdersPage(props: PageProps<"/orders">) {
                         </div>
                         {l.coupang_items?.option_name && <p className="text-xs text-navy-500">{l.coupang_items.option_name}</p>}
                       </td>
-                      <td className="px-3 py-3 text-right tabular-nums">{formatNumber(l.quantity)}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {formatNumber(l.quantity)}
+                        {l.canceled_quantity > 0 && l.status !== "canceled" && (
+                          <span className="block text-xs text-navy-500">취소 {formatNumber(l.canceled_quantity)}</span>
+                        )}
+                      </td>
                       <td className="px-3 py-3">
                         <Badge tone={st.tone}>{st.label}</Badge>
                       </td>
@@ -170,7 +175,7 @@ export default async function OrdersPage(props: PageProps<"/orders">) {
                             action={confirmReturnRestockAction.bind(null, l.id)}
                             pendingText="처리 중…"
                             disabled={l.return_restocked}
-                            confirmText={`수량 ${l.quantity}개를 재고에 다시 더할까요? 판매 가능한 상태인지 확인해 주세요.`}
+                            confirmText={`수량 ${l.quantity - l.canceled_quantity}개를 재고에 다시 더할까요? 판매 가능한 상태인지 확인해 주세요.`}
                           >
                             {l.return_restocked ? "재입고 완료" : "재입고 확인"}
                           </ActionButton>

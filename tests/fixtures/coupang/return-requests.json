@@ -1,0 +1,70 @@
+{
+  "_source": "https://developers.coupang.com/ko/api/returns/return-cancellation-request-list-query?market=KR",
+  "_note": "Verbatim response example from Coupang's official API docs (sample data).",
+  "response": {
+    "code": 200,
+    "message": "OK",
+    "data": [
+      {
+        "receiptId": 50229613,
+        "orderId": 28000008707838,
+        "paymentId": 28000009486604,
+        "receiptType": "RETURN",
+        "receiptStatus": "RETURNS_UNCHECKED",
+        "createdAt": "2025-01-15T14:17:13.973885-08:00",
+        "modifiedAt": "2025-01-15T14:17:13.973885-08:00",
+        "requesterName": "구*숙",
+        "requesterPhoneNumber": "+1(555)444-1234",
+        "requesterRealPhoneNumber": null,
+        "requesterAddress": "서울특별시 송파구 송파대로 570 (신천동)",
+        "requesterAddressDetail": "Tower 730",
+        "requesterZipCode": "05510",
+        "cancelReasonCategory1": "고객변심",
+        "cancelReasonCategory2": "단순변심(사유없음)",
+        "cancelReason": "",
+        "cancelCountSum": 1,
+        "returnDeliveryId": 20234047,
+        "returnDeliveryType": "연동택배",
+        "releaseStopStatus": "처리(이미출고)",
+        "enclosePrice": {
+          "currencyCode": "KRW",
+          "units": 0,
+          "nanos": 0
+        },
+        "faultByType": "CUSTOMER",
+        "preRefund": false,
+        "completeConfirmDate": "",
+        "completeConfirmType": "UNDEFINED",
+        "returnItems": [
+          {
+            "vendorItemPackageId": 0,
+            "vendorItemPackageName": "스파오(SPAO) (#)시원하고 편안한 캉캉 롱스커트",
+            "vendorItemId": 3187044096,
+            "vendorItemName": "스파오(SPAO) (#)시원하고 편안한 캉캉 롱스커트, (19)Black, S",
+            "purchaseCount": 1,
+            "cancelCount": 1,
+            "shipmentBoxId": 123456789012345680,
+            "sellerProductId": 57623797,
+            "sellerProductName": "스파오 (#)시원하고 편안한 캉캉 롱스커트,(19)Black S",
+            "releaseStatus": "S",
+            "cancelCompleteUser": "l******"
+          }
+        ],
+        "returnDeliveryDtos": [
+          {
+            "deliveryCompanyCode": "CJGLS",
+            "deliveryInvoiceNo": "*******"
+          }
+        ],
+        "reasonCode": "CHANGEMIND",
+        "reasonCodeText": "필요 없어짐 (단순 변심)",
+        "returnShippingCharge": {
+          "currencyCode": "KRW",
+          "units": -3000,
+          "nanos": 0
+        }
+      }
+    ],
+    "nextToken": ""
+  }
+}

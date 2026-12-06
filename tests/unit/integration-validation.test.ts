@@ -4,7 +4,7 @@ import { connectionSchema } from "@/lib/integrations/validation";
 describe("connectionSchema", () => {
   it("accepts all three values and trims them", () => {
     const r = connectionSchema.parse({ vendorId: " A001 ", accessKey: " ak ", secretKey: "sk" });
-    expect(r).toEqual({ vendorId: "A001", accessKey: "ak", secretKey: "sk" });
+    expect(r).toEqual({ vendorId: "A001", accessKey: "ak", secretKey: "sk", keyExpiresAt: "" });
   });
 
   it("allows both keys blank (keep saved keys)", () => {

@@ -86,12 +86,14 @@ export function generateMockOrders(vendorId: string, range: OrderRange, now: Dat
         if (orderedAt < range.from.getTime() || orderedAt >= end) continue;
         const ageDays = (now.getTime() - orderedAt) / DAY_MS;
         const status = mockLineStatus(ageDays, roll);
+        // Some multi-unit orders get one unit canceled a day later (partial cancel).
+        const canceledQuantity = status === "canceled" ? quantity : quantity >= 2 && roll < 0.2 && ageDays >= 1 ? 1 : 0;
         n += 1;
         orders.push({
           orderId: `MOCK-O-${key}-${String(n).padStart(3, "0")}`,
           orderedAt: new Date(orderedAt).toISOString(),
           rawStatus: RAW_STATUS[status],
-          lines: [{ lineId: "1", vendorItemId: product.vendorItemId, quantity, status, rawStatus: RAW_STATUS[status] }],
+          lines: [{ lineId: "1", vendorItemId: product.vendorItemId, quantity, canceledQuantity, status, rawStatus: RAW_STATUS[status] }],
         });
       }
     });

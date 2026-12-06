@@ -1,0 +1,388 @@
+{
+  "_source": "https://developers.coupang.com/ko/api/products/querying-product?market=KR",
+  "_note": "Response example from Coupang's official API docs (sample data). The published example is missing its final closing brace; only that brace was added.",
+  "response": {
+    "code": "SUCCESS",
+    "message": "",
+    "data": {
+      "sellerProductId": 123459542,
+      "sellerProductName": "test_클렌징오일_관리용_상품명",
+      "displayCategoryCode": 56137,
+      "categoryId": 1617,
+      "productId": 131023672,
+      "vendorId": "A0001235",
+      "mdId": "NLUP",
+      "mdName": "dummy",
+      "saleStartedAt": "2019-01-09T18:41:14",
+      "saleEndedAt": "2099-01-01T23:59:59",
+      "displayProductName": "해피바스 솝베리 클렌징 오일",
+      "brand": "해피바스",
+      "brandId": "KR-00005",
+      "generalProductName": "솝베리 클렌징 오일",
+      "productGroup": "클렌징 오일",
+      "statusName": "승인완료",
+      "deliveryMethod": "VENDOR_DIRECT",
+      "deliveryCompanyCode": "KDEXP",
+      "deliveryChargeType": "FREE",
+      "deliveryCharge": 0,
+      "freeShipOverAmount": 0,
+      "deliveryChargeOnReturn": 2500,
+      "deliverySurcharge": 0,
+      "remoteAreaDeliverable": "N",
+      "bundlePackingDelivery": 0,
+      "unionDeliveryType": "UNION_DELIVERY",
+      "returnCenterCode": "1234274592",
+      "returnChargeName": "반품지_1",
+      "companyContactNumber": "02-1234-678",
+      "returnZipCode": "06168",
+      "returnAddress": "서울특별시 강남구 삼성동",
+      "returnAddressDetail": "1-23 19층",
+      "returnCharge": 2500,
+      "outboundShippingPlaceCode": 74010,
+      "vendorUserId": "wing_loginId_123",
+      "requested": false,
+      "items": [
+        {
+          "offerCondition": "NEW",
+          "offerDescription": null,
+          "sellerProductItemId": 1271845812,
+          "vendorItemId": 4279191312,
+          "itemId": 362266710,
+          "itemName": "200ml_1개_(변경될수있음)",
+          "originalPrice": 0,
+          "salePrice": 1280960,
+          "autoPricingInfoView": {
+            "minSalePrice": 15000,
+            "active": true
+          },
+          "supplyPrice": 1111873,
+          "maximumBuyCount": 1,
+          "maximumBuyForPerson": 0,
+          "outboundShippingTimeDay": 2,
+          "maximumBuyForPersonPeriod": 1,
+          "unitCount": 1,
+          "adultOnly": "EVERYONE",
+          "freePriceType": null,
+          "taxType": "TAX",
+          "parallelImported": "NOT_PARALLEL_IMPORTED",
+          "overseasPurchased": "NOT_OVERSEAS_PURCHASED",
+          "externalVendorSku": "0001",
+          "pccNeeded": false,
+          "bestPriceGuaranteed3P": false,
+          "emptyBarcode": true,
+          "emptyBarcodeReason": "상품확인불가_바코드없음사유",
+          "barcode": null,
+          "saleAgentCommission": 9,
+          "modelNo": "171717",
+          "images": [
+            {
+              "imageOrder": 0,
+              "imageType": "REPRESENTATION",
+              "cdnPath": "vendor_inventory/images/2019/01/09/18/9/3c1cee6d-9ab1-454a-8742-de94215cab1b.jpg",
+              "vendorPath": "151009021007000006.jpg"
+            },
+            {
+              "imageOrder": 1,
+              "imageType": "DETAIL",
+              "cdnPath": "vendor_inventory/images/2019/01/09/18/4/b43651a8-974e-4965-a650-9238ea1ecc15.jpg",
+              "vendorPath": "plg27673_0000004440.jpg"
+            }
+          ],
+          "notices": [
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "용량(중량)",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "제품 주요 사양",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "사용기한 또는 개봉 후 사용기간",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "사용방법",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "제조업자 및 제조판매업자",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "제조국",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "화장품법에 따라 기재, 표시하여야 하는 모든 성분",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "식품의약품안전처 심사 필 유무",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "사용할 때 주의사항",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "품질보증기준",
+              "content": "제품 이상 시 공정거래위원회 고시 소비자분쟁해결기준에 의거 보상합니다."
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "소비자상담관련 전화번호",
+              "content": "상세페이지 참조"
+            }
+          ],
+          "attributes": [
+            {
+              "attributeTypeName": "피부타입",
+              "attributeValueName": "",
+              "exposed": "NONE",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "피부고민",
+              "attributeValueName": "",
+              "exposed": "NONE",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "수량",
+              "attributeValueName": "1개",
+              "exposed": "EXPOSED",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "개당 중량",
+              "attributeValueName": "",
+              "exposed": "EXPOSED",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "사용 부위",
+              "attributeValueName": "",
+              "exposed": "NONE",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "개당 용량",
+              "attributeValueName": "200ml",
+              "exposed": "EXPOSED",
+              "editable": true
+            }
+          ],
+          "contents": [
+            {
+              "contentsType": "TEXT",
+              "contentDetails": [
+                {
+                  "content": "&lt;div&gt;&lt;/div&gt; &lt;div&gt; &lt;img src=\"http://img1a.coupangcdn.com/image/vendor_inventory/images/2019/01/09/18/7/0338f9a4-d6cb-4713-9948-5f49c4a61f27.jpeg\"&gt; &lt;div&gt;&lt;/div&gt; &lt;/div&gt;",
+                  "detailType": "TEXT"
+                }
+              ]
+            }
+          ],
+          "certifications": [
+            {
+              "certificationType": "NOT_REQUIRED",
+              "certificationCode": ""
+            }
+          ],
+          "extraProperties": {
+            "transactionType": "manufacturer",
+            "onlineSalePriceForBooks": "10000",
+            "coupangSalePrice": "5000",
+            "businessType": "Beauty"
+          },
+          "searchTags": [
+            "검색어1",
+            "검색어2"
+          ]
+        },
+        {
+          "offerCondition": "NEW",
+          "offerDescription": null,
+          "sellerProductItemId": 1271845813,
+          "vendorItemId": 4279191317,
+          "itemId": 385617482,
+          "itemName": "200ml_2개(변경될 수 있음)",
+          "originalPrice": 13000,
+          "salePrice": 10000,
+          "supplyPrice": 8680,
+          "maximumBuyCount": 1,
+          "maximumBuyForPerson": 0,
+          "outboundShippingTimeDay": 2,
+          "maximumBuyForPersonPeriod": 1,
+          "unitCount": 1,
+          "adultOnly": "EVERYONE",
+          "freePriceType": null,
+          "taxType": "TAX",
+          "parallelImported": "NOT_PARALLEL_IMPORTED",
+          "overseasPurchased": "NOT_OVERSEAS_PURCHASED",
+          "externalVendorSku": "0001",
+          "pccNeeded": false,
+          "bestPriceGuaranteed3P": false,
+          "emptyBarcode": true,
+          "emptyBarcodeReason": "상품확인불가_바코드없음사유",
+          "barcode": null,
+          "saleAgentCommission": 9,
+          "modelNo": "171717",
+          "images": [
+            {
+              "imageOrder": 0,
+              "imageType": "REPRESENTATION",
+              "cdnPath": "vendor_inventory/images/2019/01/09/18/7/17173ab4-db79-48ab-8d29-4e1a7126abbf.jpg",
+              "vendorPath": "151009021007000006.jpg"
+            },
+            {
+              "imageOrder": 1,
+              "imageType": "DETAIL",
+              "cdnPath": "vendor_inventory/images/2019/01/09/18/3/a455fe6a-ea81-40e8-85ca-547db8d27c16.jpg",
+              "vendorPath": "plg27673_0000004440.jpg"
+            }
+          ],
+          "notices": [
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "용량(중량)",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "제품 주요 사양",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "사용기한 또는 개봉 후 사용기간",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "사용방법",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "제조업자 및 제조판매업자",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "제조국",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "화장품법에 따라 기재, 표시하여야 하는 모든 성분",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "식품의약품안전처 심사 필 유무",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "사용할 때 주의사항",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "품질보증기준",
+              "content": "상세페이지 참조"
+            },
+            {
+              "noticeCategoryName": "화장품",
+              "noticeCategoryDetailName": "소비자상담관련 전화번호",
+              "content": "상세페이지 참조"
+            }
+          ],
+          "attributes": [
+            {
+              "attributeTypeName": "피부타입",
+              "attributeValueName": "",
+              "exposed": "NONE",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "피부고민",
+              "attributeValueName": "",
+              "exposed": "NONE",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "수량",
+              "attributeValueName": "2개",
+              "exposed": "EXPOSED",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "개당 중량",
+              "attributeValueName": "",
+              "exposed": "EXPOSED",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "사용 부위",
+              "attributeValueName": "",
+              "exposed": "NONE",
+              "editable": true
+            },
+            {
+              "attributeTypeName": "개당 용량",
+              "attributeValueName": "200ml",
+              "exposed": "EXPOSED",
+              "editable": true
+            }
+          ],
+          "contents": [
+            {
+              "contentsType": "TEXT",
+              "contentDetails": [
+                {
+                  "content": "&lt;div&gt;&lt;/div&gt; &lt;div&gt; &lt;img src=\"http://img1a.coupangcdn.com/image/vendor_inventory/images/2019/01/09/18/7/0338f9a4-d6cb-4713-9948-5f49c4a61f27.jpeg\"&gt; &lt;div&gt;&lt;/div&gt; &lt;/div&gt;",
+                  "detailType": "TEXT"
+                }
+              ]
+            }
+          ],
+          "certifications": [
+            {
+              "certificationType": "NOT_REQUIRED",
+              "certificationCode": ""
+            }
+          ],
+          "extraProperties": {
+            "transactionType": "manufacturer",
+            "onlineSalePriceForBooks": "10000",
+            "coupangSalePrice": "5000",
+            "businessType": "Beauty"
+          },
+          "searchTags": [
+            "검색어1",
+            "검색어2"
+          ]
+        }
+      ],
+      "requiredDocuments": [],
+      "extraInfoMessage": null,
+      "manufacture": "제조사_테스트",
+      "bundleInfo": {
+        "bundleType": "SINGLE"
+      }
+    }
+  }
+}

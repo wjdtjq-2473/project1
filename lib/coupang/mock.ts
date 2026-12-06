@@ -40,4 +40,8 @@ export const mockCoupangProvider: CoupangProvider = {
     check(credentials);
     return generateMockOrders(credentials.vendorId, range);
   },
+  async listOrderChanges(credentials) {
+    check(credentials);
+    return []; // Mock orders already carry their cancel/return state.
+  },
 };

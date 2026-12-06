@@ -42,8 +42,9 @@ export async function connectAction(_prev: FormState, formData: FormData): Promi
     vendorId: String(formData.get("vendorId") ?? ""),
     accessKey: String(formData.get("accessKey") ?? ""),
     secretKey: String(formData.get("secretKey") ?? ""),
+    keyExpiresAt: String(formData.get("keyExpiresAt") ?? ""),
   };
-  const values = { vendorId: raw.vendorId };
+  const values = { vendorId: raw.vendorId, keyExpiresAt: raw.keyExpiresAt };
   if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED, values };
 
   const parsed = connectionSchema.safeParse(raw);
