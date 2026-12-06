@@ -12,7 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
+import { ForecastBadge } from "@/components/inventory/forecast-badge";
+import { getForecasts } from "@/lib/data/inventory";
 import { getProduct, listLinkedCoupangItems, listStockMovements } from "@/lib/data/products";
+import { fmtCover, fmtDaily, fmtUnits } from "@/lib/inventory/format";
 import { formatDateTime, formatKRW, formatNumber } from "@/lib/format";
 import { productIdSchema } from "@/lib/products/validation";
 import { firstValues } from "@/lib/search-params";
@@ -38,6 +41,7 @@ export default async function ProductDetailPage(props: PageProps<"/products/[id]
     props.searchParams.then(firstValues),
   ]);
   if (!product) notFound();
+  const forecast = (await getForecasts(user.id, [product])).get(product.id);
 
   const info: [string, React.ReactNode][] = [
     ["내부 SKU", <span key="sku" className="font-mono">{product.sku}</span>],
@@ -46,7 +50,6 @@ export default async function ProductDetailPage(props: PageProps<"/products/[id]
     ["안전 재고", `${formatNumber(product.safety_stock)}개`],
     ["리드타임", `${product.lead_time_days}일`],
     ["매입 단가", formatKRW(product.unit_cost)],
-    ["30일 판매량", <span key="sales" className="text-navy-500">주문 연동 후 표시</span>],
     ["등록일", formatDateTime(product.created_at)],
   ];
 
@@ -88,6 +91,38 @@ export default async function ProductDetailPage(props: PageProps<"/products/[id]
             </div>
             {product.current_stock < 0 && (
               <p className="mt-3 text-sm text-red-700">재고가 음수입니다. 실사 후 &lsquo;실사 재고로 맞추기&rsquo;로 바로잡아 주세요.</p>
+            )}
+            {forecast && (
+              <div className="mt-5 border-t border-navy-100 pt-4">
+                <div className="mb-3 flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-navy-700">판매 예측</h3>
+                  <ForecastBadge status={forecast.status} />
+                </div>
+                <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                  {[
+                    ["30일 판매량", fmtUnits(forecast.sales30d)],
+                    ["하루 평균", fmtDaily(forecast)],
+                    ["품절까지", fmtCover(forecast)],
+                    ["추천 발주량", fmtUnits(forecast.recommendedQty)],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-navy-500">{k}</dt>
+                      <dd className="font-semibold tabular-nums text-navy-900">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {forecast.status === "insufficient_data" || forecast.sales30d === null ? (
+                  <p className="mt-3 text-xs text-navy-500">
+                    {forecast.sales30d === null
+                      ? "주문 데이터가 없어 예측할 수 없습니다. 쿠팡 연동에서 주문을 불러와 주세요."
+                      : "판매 기록이 14일 미만이거나 최근 30일 판매가 없어 예측하지 않습니다."}
+                  </p>
+                ) : (
+                  <p className="mt-3 text-xs text-navy-500">
+                    발주점 {fmtUnits(forecast.reorderPoint)} (재고가 이 수량 이하이면 발주 필요) · 목표 재고 {fmtUnits(forecast.targetStock)}
+                  </p>
+                )}
+              </div>
             )}
           </Card>
 

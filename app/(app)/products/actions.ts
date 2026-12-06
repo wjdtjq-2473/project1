@@ -87,7 +87,11 @@ export async function createProductAction(_prev: FormState, formData: FormData):
       notice = "created_unlinked";
     } else {
       notice = "created_linked";
+      // Apply this option's pending orders placed after registration (none yet, normally).
+      const { error: reconcileError } = await supabase.rpc("reconcile_order_stock", { p_user_id: user.id });
+      if (reconcileError) console.error("[products] reconcile failed", reconcileError.code);
       revalidatePath("/integrations");
+      revalidatePath("/orders");
     }
   }
 

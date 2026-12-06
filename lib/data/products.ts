@@ -108,6 +108,7 @@ export type DashboardSummary = {
   outCount: number;
   lowCount: number;
   lowStockItems: Product[];
+  activeProducts: Product[];
 };
 
 /** Summary for the dashboard. Plans cap products at ~1,000, so one query is fine. */
@@ -132,5 +133,6 @@ export async function getDashboardSummary(userId: string): Promise<DashboardSumm
     outCount: active.filter((p) => p.stock_state === "out").length,
     lowCount: active.filter((p) => p.stock_state === "low").length,
     lowStockItems,
+    activeProducts: active,
   };
 }

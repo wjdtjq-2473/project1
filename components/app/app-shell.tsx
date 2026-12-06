@@ -25,7 +25,7 @@ const NAV: NavItem[] = [
   { href: "/products", label: "상품 관리", icon: Package },
   { href: "/inventory", label: "재고 관리", icon: Boxes },
   { href: "/reorder", label: "발주 추천", icon: ClipboardList, soon: true },
-  { href: "/orders", label: "주문 내역", icon: Receipt, soon: true },
+  { href: "/orders", label: "주문 내역", icon: Receipt },
   { href: "/integrations", label: "쿠팡 연동", icon: PlugZap },
   { href: "/settings", label: "설정", icon: Settings },
   { href: "/billing", label: "구독 및 결제", icon: CreditCard },

@@ -4,6 +4,7 @@ import { PackageSearch } from "lucide-react";
 import {
   connectAction,
   disconnectAction,
+  syncOrdersAction,
   syncProductsAction,
   testConnectionAction,
 } from "@/app/(app)/integrations/actions";
@@ -145,16 +146,24 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
         </Card>
       </div>
 
-      <Card title="상품 동기화">
+      <Card title="동기화">
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-3">
             <p className="text-sm text-navy-700">
               쿠팡에 등록된 옵션 목록을 불러옵니다. 내 상품과의 연결은 직접 선택해야 하며, 상품명이 같아도 자동으로 연결하지 않습니다.
             </p>
             <p className="text-sm text-navy-500">마지막 동기화: {formatDateTime(integration?.last_synced_at)}</p>
-            <ActionButton action={syncProductsAction} pendingText="불러오는 중…" variant="primary" disabled={!configured || !connected}>
-              상품 불러오기
-            </ActionButton>
+            <div className="flex flex-wrap gap-2">
+              <ActionButton action={syncProductsAction} pendingText="불러오는 중…" variant="primary" disabled={!configured || !connected}>
+                1. 상품 불러오기
+              </ActionButton>
+              <ActionButton action={syncOrdersAction} pendingText="불러오는 중…" variant="primary" disabled={!configured || !connected}>
+                2. 주문 불러오기
+              </ActionButton>
+            </div>
+            <p className="text-xs text-navy-500">
+              주문은 최근 30일치를 불러오고, 연결된 상품의 재고에 한 번만 반영합니다. 상품을 등록하기 전에 들어온 주문은 재고에서 빼지 않고 판매량 통계에만 씁니다.
+            </p>
             {!connected && <p className="text-xs text-navy-500">연결 상태가 &lsquo;연결 성공&rsquo;일 때 사용할 수 있습니다.</p>}
           </div>
           <div className="lg:col-span-2">

@@ -1,4 +1,5 @@
 import { coupangError } from "./errors";
+import { generateMockOrders } from "./mock-orders";
 import type { CoupangCredentials, CoupangProvider, ProviderProductItem } from "./types";
 
 /**
@@ -34,5 +35,9 @@ export const mockCoupangProvider: CoupangProvider = {
   async listProducts(credentials) {
     check(credentials);
     return MOCK_PRODUCTS.map((p) => ({ ...p }));
+  },
+  async listOrders(credentials, range) {
+    check(credentials);
+    return generateMockOrders(credentials.vendorId, range);
   },
 };

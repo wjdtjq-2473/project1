@@ -32,6 +32,7 @@ const MSG = {
   modeChanged: "연동 방식(테스트/실제)이 바뀌었습니다. 키를 다시 입력해 연결해 주세요.",
   keyUnreadable: "저장된 키를 읽을 수 없습니다. 키를 다시 입력해 연결해 주세요.",
   syncRunning: "이미 상품 동기화가 진행 중입니다. 잠시 후 다시 확인해 주세요.",
+  orderSyncRunning: "이미 주문 불러오기가 진행 중입니다. 잠시 후 다시 확인해 주세요.",
   connected: "쿠팡 연결에 성공했습니다.",
   disconnected: "쿠팡 연결을 해제했습니다. 저장된 키는 삭제되었습니다.",
 };
@@ -172,13 +173,23 @@ export async function disconnect(userId: string): Promise<ServiceResult> {
   return { ok: true, message: MSG.disconnected };
 }
 
+type JobType = "products" | "orders";
+type Trigger = "manual" | "schedule";
+type JobContext = { admin: ReturnType<typeof createAdminClient>; mode: CoupangMode; credentials: CoupangCredentials };
+type JobOutcome = { itemsProcessed: number; message: string };
+
 /**
- * Pulls the seller's options from the provider and upserts them into
- * coupang_items keyed by (user, data source, vendorItemId).
- * Existing links to products are never changed by a sync, and nothing is
- * linked automatically (product names are never used for matching).
+ * Shared sync job runner: checks the connection, records a sync_logs row
+ * (one running job per type per user), runs `work`, and records the result.
+ * Provider errors update the connection status; nothing secret is logged.
  */
-export async function syncProducts(userId: string, trigger: "manual" | "schedule" = "manual"): Promise<ServiceResult> {
+async function runSyncJob(
+  userId: string,
+  jobType: JobType,
+  trigger: Trigger,
+  range: { from: Date; to: Date } | null,
+  work: (ctx: JobContext) => Promise<JobOutcome>,
+): Promise<ServiceResult> {
   const existing = await loadIntegration(userId);
   if (!existing || existing.status !== "connected") return { ok: false, message: MSG.notConnected };
   if (existing.mode !== getCoupangMode()) return { ok: false, message: MSG.modeChanged };
@@ -193,18 +204,26 @@ export async function syncProducts(userId: string, trigger: "manual" | "schedule
     .from("sync_logs")
     .update({ status: "failed", error_message: "시간 초과로 중단되었습니다.", finished_at: new Date().toISOString() })
     .eq("user_id", userId)
-    .eq("job_type", "products")
+    .eq("job_type", jobType)
     .eq("status", "running")
     .lt("started_at", staleBefore);
 
-  // The partial unique index allows one running products job per user.
+  // The partial unique index allows one running job of each type per user.
   const { data: log, error: logError } = await admin
     .from("sync_logs")
-    .insert({ user_id: userId, integration_id: existing.id, job_type: "products", trigger_source: trigger, status: "running" })
+    .insert({
+      user_id: userId,
+      integration_id: existing.id,
+      job_type: jobType,
+      trigger_source: trigger,
+      status: "running",
+      range_from: range?.from.toISOString() ?? null,
+      range_to: range?.to.toISOString() ?? null,
+    })
     .select("id")
     .single();
   if (logError) {
-    if (isUniqueViolation(logError)) return { ok: false, message: MSG.syncRunning };
+    if (isUniqueViolation(logError)) return { ok: false, message: jobType === "orders" ? MSG.orderSyncRunning : MSG.syncRunning };
     console.error("[integrations] sync log insert failed", logError.code);
     return { ok: false, message: MSG.generic };
   }
@@ -217,46 +236,153 @@ export async function syncProducts(userId: string, trigger: "manual" | "schedule
       .eq("user_id", userId);
 
   try {
-    const items = await getCoupangProvider(existing.mode).listProducts(credentials);
+    const outcome = await work({ admin, mode: existing.mode, credentials });
+    await finish("success", outcome.itemsProcessed, null);
+    await setStatus(userId, "connected", null, { last_synced_at: new Date().toISOString() });
+    return { ok: true, message: outcome.message };
+  } catch (err) {
+    const isProviderError = err instanceof CoupangError;
+    const { status, message } = isProviderError ? statusForError(err) : { status: "connected" as Status, message: MSG.generic };
+    if (!isProviderError) console.error(`[integrations] ${jobType} sync failed`, err instanceof Error ? err.message : "unknown");
+    await finish("failed", 0, message);
+    if (isProviderError) await setStatus(userId, status, message);
+    return { ok: false, message };
+  }
+}
+
+const fmt = (n: number) => n.toLocaleString("ko-KR");
+
+function chunks<T>(rows: T[], size = UPSERT_CHUNK): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size));
+  return out;
+}
+
+/**
+ * Pulls the seller's options from the provider and upserts them into
+ * coupang_items keyed by (user, data source, vendorItemId).
+ * Existing links to products are never changed by a sync, and nothing is
+ * linked automatically (product names are never used for matching).
+ */
+export function syncProducts(userId: string, trigger: Trigger = "manual"): Promise<ServiceResult> {
+  return runSyncJob(userId, "products", trigger, null, async ({ admin, mode, credentials }) => {
+    const items = await getCoupangProvider(mode).listProducts(credentials);
     const seenAt = new Date().toISOString();
     const rows = items.map((i) => ({
       user_id: userId,
-      data_source: existing.mode,
+      data_source: mode,
       seller_product_id: i.sellerProductId,
       vendor_item_id: i.vendorItemId,
       item_name: i.productName,
       option_name: i.optionName,
       last_seen_at: seenAt,
     }));
-    for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
-      const { error } = await admin
-        .from("coupang_items")
-        .upsert(rows.slice(i, i + UPSERT_CHUNK), { onConflict: "user_id,data_source,vendor_item_id" });
+    for (const part of chunks(rows)) {
+      const { error } = await admin.from("coupang_items").upsert(part, { onConflict: "user_id,data_source,vendor_item_id" });
       if (error) throw new Error(`COUPANG_ITEMS_UPSERT_FAILED:${error.code}`);
     }
-
-    await finish("success", rows.length, null);
-    await setStatus(userId, "connected", null, { last_synced_at: seenAt });
 
     const { count } = await admin
       .from("coupang_items")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .eq("data_source", existing.mode)
+      .eq("data_source", mode)
       .is("product_id", null);
     const unlinked = count ?? 0;
     return {
-      ok: true,
+      itemsProcessed: rows.length,
       message:
-        `쿠팡 옵션 ${rows.length.toLocaleString("ko-KR")}개를 불러왔습니다.` +
-        (unlinked > 0 ? ` 아직 내 상품과 연결되지 않은 옵션이 ${unlinked.toLocaleString("ko-KR")}개 있습니다.` : ""),
+        `쿠팡 옵션 ${fmt(rows.length)}개를 불러왔습니다.` +
+        (unlinked > 0 ? ` 아직 내 상품과 연결되지 않은 옵션이 ${fmt(unlinked)}개 있습니다.` : ""),
     };
-  } catch (err) {
-    const isProviderError = err instanceof CoupangError;
-    const { status, message } = isProviderError ? statusForError(err) : { status: "connected" as Status, message: MSG.generic };
-    if (!isProviderError) console.error("[integrations] product sync failed", err instanceof Error ? err.message : "unknown");
-    await finish("failed", 0, message);
-    if (isProviderError) await setStatus(userId, status, message);
-    return { ok: false, message };
-  }
+  });
+}
+
+/** How far back each order sync looks (status changes such as returns arrive late). */
+export const ORDER_SYNC_DAYS = 30;
+
+/**
+ * Pulls orders for the last ORDER_SYNC_DAYS days, upserts them (no buyer
+ * personal data), then applies the stock rules in the database
+ * (reconcile_order_stock: idempotent, one deduction per line).
+ */
+export function syncOrders(userId: string, trigger: Trigger = "manual"): Promise<ServiceResult> {
+  const to = new Date();
+  const from = new Date(to.getTime() - ORDER_SYNC_DAYS * 86_400_000);
+
+  return runSyncJob(userId, "orders", trigger, { from, to }, async ({ admin, mode, credentials }) => {
+    const orders = await getCoupangProvider(mode).listOrders(credentials, { from, to });
+
+    // vendorItemId → coupang_items.id (the link key; names are never used).
+    const { data: items, error: itemsError } = await admin
+      .from("coupang_items")
+      .select("id, vendor_item_id")
+      .eq("user_id", userId)
+      .eq("data_source", mode)
+      .limit(20_000);
+    if (itemsError) throw new Error(`COUPANG_ITEMS_LOAD_FAILED:${itemsError.code}`);
+    const itemIdByVendorItem = new Map((items ?? []).map((i) => [i.vendor_item_id as string, i.id as string]));
+
+    const syncedAt = new Date().toISOString();
+    const orderIdByExternal = new Map<string, string>();
+    for (const part of chunks(orders)) {
+      const { data, error } = await admin
+        .from("orders")
+        .upsert(
+          part.map((o) => ({
+            user_id: userId,
+            data_source: mode,
+            external_order_id: o.orderId,
+            ordered_at: o.orderedAt,
+            raw_status: o.rawStatus,
+            last_synced_at: syncedAt,
+          })),
+          { onConflict: "user_id,data_source,external_order_id" },
+        )
+        .select("id, external_order_id");
+      if (error) throw new Error(`ORDERS_UPSERT_FAILED:${error.code}`);
+      for (const row of data ?? []) orderIdByExternal.set(row.external_order_id as string, row.id as string);
+    }
+
+    let unknownOptionLines = 0;
+    const lineRows = orders.flatMap((o) =>
+      o.lines.map((l) => {
+        const coupangItemId = itemIdByVendorItem.get(l.vendorItemId) ?? null;
+        if (!coupangItemId) unknownOptionLines += 1;
+        return {
+          user_id: userId,
+          order_id: orderIdByExternal.get(o.orderId)!,
+          coupang_item_id: coupangItemId,
+          external_line_id: l.lineId,
+          vendor_item_id: l.vendorItemId,
+          quantity: l.quantity,
+          status: l.status,
+          raw_status: l.rawStatus,
+          ordered_at: o.orderedAt,
+        };
+      }),
+    );
+    for (const part of chunks(lineRows)) {
+      const { error } = await admin.from("order_items").upsert(part, { onConflict: "order_id,external_line_id" });
+      if (error) throw new Error(`ORDER_ITEMS_UPSERT_FAILED:${error.code}`);
+    }
+
+    const { data: applied, error: reconcileError } = await admin.rpc("reconcile_order_stock", { p_user_id: userId });
+    if (reconcileError) throw new Error(`RECONCILE_FAILED:${reconcileError.code}`);
+
+    const { count: unlinkedCount } = await admin
+      .from("order_items")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .is("product_id", null)
+      .gte("ordered_at", from.toISOString());
+
+    const parts = [`주문 ${fmt(orders.length)}건을 불러왔고, 재고 변동 ${fmt(Number(applied ?? 0))}건을 반영했습니다.`];
+    if (unknownOptionLines > 0) {
+      parts.push(`쿠팡 상품 목록에 없는 옵션의 주문이 ${fmt(unknownOptionLines)}건 있습니다. '상품 불러오기'를 먼저 실행해 주세요.`);
+    } else if ((unlinkedCount ?? 0) > 0) {
+      parts.push(`내 상품과 연결되지 않은 옵션의 주문 ${fmt(unlinkedCount ?? 0)}건은 재고에 반영되지 않았습니다.`);
+    }
+    return { itemsProcessed: lineRows.length, message: parts.join(" ") };
+  });
 }

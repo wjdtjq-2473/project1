@@ -10,7 +10,11 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
 import { getMyPlan, getMyProfile } from "@/lib/data/account";
+import { SalesChart } from "@/components/dashboard/sales-chart";
+import { ForecastBadge } from "@/components/inventory/forecast-badge";
+import { getForecasts } from "@/lib/data/inventory";
 import { getMyIntegration } from "@/lib/data/integrations";
+import { getDailySales } from "@/lib/data/orders";
 import { getDashboardSummary, listStockMovements } from "@/lib/data/products";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { INTEGRATION_STATUS } from "@/lib/integrations/types";
@@ -38,14 +42,22 @@ function Pending({ children }: { children: ReactNode }) {
 
 export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const user = await requireUser("/dashboard");
-  const [profile, plan, summary, movements, integration, sp] = await Promise.all([
+  const [profile, plan, summary, movements, integration, dailySales, sp] = await Promise.all([
     getMyProfile(user.id),
     getMyPlan(user.id),
     getDashboardSummary(user.id),
     listStockMovements(user.id, { limit: 8 }),
     getMyIntegration(user.id),
+    getDailySales(30),
     props.searchParams.then(firstValues),
   ]);
+  const forecasts = await getForecasts(user.id, summary.activeProducts);
+  const hasSalesData = [...forecasts.values()].some((f) => f.sales30d !== null);
+  const needsOrder = summary.activeProducts
+    .map((p) => ({ product: p, forecast: forecasts.get(p.id)! }))
+    .filter(({ forecast }) => forecast.status === "reorder" || forecast.status === "stockout")
+    .sort((a, b) => (b.forecast.recommendedQty ?? 0) - (a.forecast.recommendedQty ?? 0));
+  const hasAnySales = dailySales.some((d) => d.units > 0);
   const coupangStatus = INTEGRATION_STATUS[integration?.status ?? "disconnected"];
 
   return (
@@ -64,7 +76,13 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="전체 상품" value={`${formatNumber(summary.productCount)}개`} icon={<Package className="h-4 w-4" />} hint={`판매중 ${formatNumber(summary.activeCount)}개`} />
         <StatCard label="총 재고 수량" value={`${formatNumber(summary.totalStock)}개`} icon={<Boxes className="h-4 w-4" />} hint="판매중 상품 기준" />
-        <StatCard label="발주 필요" value="-" icon={<ClipboardList className="h-4 w-4" />} tone="amber" hint="판매 데이터 연동 후 계산" />
+        <StatCard
+          label="발주 필요"
+          value={hasSalesData ? `${formatNumber(needsOrder.length)}개` : "-"}
+          icon={<ClipboardList className="h-4 w-4" />}
+          tone="amber"
+          hint={hasSalesData ? "판매 예측 기준 · 재고 부족 포함" : "주문을 불러오면 계산됩니다"}
+        />
         <StatCard
           label="재고 부족"
           value={`${formatNumber(summary.outCount + summary.lowCount)}개`}
@@ -76,7 +94,11 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="최근 30일 판매량">
-          <Pending>쿠팡 주문 수집 기능이 제공되면 판매량 그래프가 표시됩니다.</Pending>
+          {hasAnySales ? (
+            <SalesChart data={dailySales} />
+          ) : (
+            <Pending>쿠팡 연동에서 &lsquo;주문 불러오기&rsquo;를 실행하면 판매량 그래프가 표시됩니다.</Pending>
+          )}
         </Card>
         <Card
           title="재고 부족 상품"
@@ -116,7 +138,26 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="발주 추천">
-          <Pending>판매 데이터가 쌓이면 추천 발주량이 계산됩니다.</Pending>
+          {!hasSalesData ? (
+            <Pending>주문을 불러오면 추천 발주량이 계산됩니다.</Pending>
+          ) : needsOrder.length === 0 ? (
+            <p className="text-sm text-emerald-700">지금 발주가 필요한 상품이 없습니다.</p>
+          ) : (
+            <ul className="divide-y divide-navy-100">
+              {needsOrder.slice(0, 6).map(({ product: p, forecast: f }) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <Link href={`/products/${p.id}`} className="min-w-0 hover:underline">
+                    <p className="truncate font-medium text-navy-900">{p.name}</p>
+                    {p.option_name && <p className="truncate text-xs text-navy-500">{p.option_name}</p>}
+                  </Link>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="tabular-nums text-navy-700">{f.recommendedQty != null ? `${formatNumber(f.recommendedQty)}개` : "-"}</span>
+                    <ForecastBadge status={f.status} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
         <Card title="최근 재고 변동">
           <MovementList movements={movements} showProduct />
@@ -136,7 +177,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
             </p>
             <p className="text-navy-500">최근 동기화: {integration?.last_synced_at ? formatDateTime(integration.last_synced_at) : "없음"}</p>
             {integration?.last_error && <p className="text-red-700">{integration.last_error}</p>}
-            <p className="text-navy-500">주문 수집은 다음 단계에서 제공됩니다.</p>
+
           </div>
         </Card>
       </div>

@@ -15,6 +15,9 @@ const liveCoupangProvider: CoupangProvider = {
   async listProducts() {
     throw coupangError("not_available");
   },
+  async listOrders() {
+    throw coupangError("not_available");
+  },
 };
 
 export function getCoupangProvider(mode: "mock" | "live"): CoupangProvider {

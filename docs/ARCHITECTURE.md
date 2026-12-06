@@ -74,9 +74,22 @@ lib/inventory      재고 계산 순수 함수
 | 상품 등록 시 초기 재고 | 트리거 `record_initial_stock` | DB |
 | 수량 더하기/빼기 | `apply_stock_movement(..., 'manual_adjust', ...)` | 로그인 사용자 |
 | 실사 재고로 맞추기 | `set_stock_level` (DB 안에서 차이 계산, 경쟁 상태 없음) | 로그인 사용자 |
-| 주문 판매/취소 (PHASE 5) | `apply_stock_movement(..., 'sale'/'cancel', ...)` | 서버(service_role) 전용 |
+| 주문 판매/취소 (PHASE 5) | `reconcile_order_stock(user)` → 내부 `stock_movement_internal` | 서버(동기화 후), 본인(옵션 연결 후) |
+| 반품 재입고 (PHASE 5) | `confirm_return_restock(order_item)` | 로그인 사용자 (확인 버튼) |
 
 수동 조정 폼은 제출마다 1회용 키(UUID)를 만들어 `event_key`로 사용하므로, 같은 요청이 두 번 처리돼도 한 번만 반영된다.
+
+## 주문 → 재고 (PHASE 5)
+- 주문 동기화: 최근 30일 주문을 매번 다시 확인 (반품 등 늦게 바뀌는 상태 반영). `orders`/`order_items` upsert,
+  구매자 개인정보는 저장하지 않음. 옵션 매칭은 vendorItemId → `coupang_items`로만.
+- `reconcile_order_stock`(멱등): ① 아직 차감 안 된 줄은 옵션의 현재 연결 상품을 따름
+  ② 취소 아닌 줄 & 상품 등록(tracking_started_at) 이후 주문 → `sale:<id>` 1회 차감
+  ③ 차감 후 취소 → `cancel:<id>` 1회 복구 (차감했던 그 상품에).
+- 상품 등록 전 주문(A안 승인): 재고에서 빼지 않고 판매량 통계에만 사용.
+- 반품: 자동 재입고 없음. 사용자가 확인하면 `return:<id>` 1회.
+- 판매량 통계: `product_sales_since`, `daily_sales_since` (security invoker → RLS 적용, 취소·반품 제외).
+- 판매 기록 기간 = min(상품 등록일, 처음 성공한 주문 동기화의 range_from). 14일 미만이면 '데이터 부족'.
+- 알려진 한계: 부분 취소(수량 변경)는 PHASE 7에서 쿠팡 공식 형식 확인 후 처리. 반품 재입고는 사용자 판단.
 
 ## 보안 계층 (3중)
 1. **proxy.ts**: 로그인 안 한 사용자를 로그인 화면으로 보냄 (편의 기능)
@@ -98,6 +111,7 @@ lib/inventory      재고 계산 순수 함수
   `supabase start`(Docker)를 쓸 수 있으면 그쪽이 더 정확함. `supabase/config.jsonc`는 그 설정.
 - `scripts/e2e/phase3.e2e.cjs`: 실제 브라우저(Playwright)로 회원가입~상품 관리 전 과정 자동 확인
 - `scripts/e2e/phase4.e2e.cjs`: 쿠팡 Mock 연결·오류·동기화·연결/해제·사용자 격리·키 유출 여부 확인
+- `scripts/e2e/phase5.e2e.cjs`: 주문 동기화 → 재고 차감·중복 방지·등록 전 주문 제외·반품 재입고·예측·대시보드 그래프
 
 ## 배포와 고정 IP (설계 방향)
 - 웹 앱: Vercel.
