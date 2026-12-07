@@ -15,7 +15,7 @@ function createSellerSurvey() {
     '쿠팡 판매자분들의 재고 관리 고민(품절, 재고 과잉, 발주 수량 정하기)을 조사합니다.\n' +
     '· 소요 시간: 약 5분\n' +
     '· 답변은 통계로만 쓰며, 개인을 알아볼 수 있게 공개하지 않습니다.\n' +
-    '· 마지막에 원하시는 분만 경품(커피 쿠폰 추첨)·안내용 연락처를 남길 수 있습니다.'
+    '· 마지막에 원하시는 분만 선착순 경품(커피 쿠폰)·안내용 연락처를 남길 수 있습니다.'
   );
   form.setCollectEmail(false); // 응답자 이메일 자동 수집 안 함 (동의 없이 개인정보를 받지 않기)
   form.setProgressBar(true);
@@ -95,7 +95,7 @@ function createSellerSurvey() {
   // ── 연락 희망 여부 (섹션 분기) ─────────────────
   form.addPageBreakItem().setTitle('마무리');
   var wantsContact = form.addMultipleChoiceItem()
-    .setTitle('15. 경품(커피 쿠폰 추첨)·무료 체험·15분 통화 안내를 받아 보시겠어요?')
+    .setTitle('15. 선착순 경품(커피 쿠폰)·무료 체험·15분 통화 안내를 받아 보시겠어요?')
     .setRequired(true);
 
   // 연락을 원하는 분만 보는 마지막 섹션: 동의 → 원하는 것 → 연락처
@@ -114,7 +114,7 @@ function createSellerSurvey() {
     .setRequired(true);
   form.addCheckboxItem()
     .setTitle('17. 원하시는 것을 모두 골라 주세요.')
-    .setChoiceValues(['경품 추첨', '무료 체험 안내', '15분 통화'])
+    .setChoiceValues(['선착순 경품', '무료 체험 안내', '15분 통화'])
     .setRequired(false);
   form.addTextItem()
     .setTitle('18. 연락처 (이메일 또는 휴대폰)')
