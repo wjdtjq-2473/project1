@@ -35,6 +35,13 @@
 - 자동결제는 "리스크 검토 및 추가 계약 후 사용", 정기 구독형만 허용 (StockPilot은 해당).
 - 테스트: 회원가입만으로 테스트 키 발급, 사업자번호 불필요, 실제 출금 없음. 자동결제 테스트는 카드 앞 6자리만 유효하면 등록, 휴대폰 인증번호 `000000`. 테스트 환경은 API별 분당 100건 제한.
 
+### 테스트 키 받기 (2026-12-07 재확인 ✅)
+출처: https://docs.tosspayments.com/reference/using-api/api-keys , https://docs.tosspayments.com/blog/how-to-test-toss-payments
+- 회원가입(이메일만): https://app.tosspayments.com/signup → 개발자센터 API 키 메뉴: https://developers.tosspayments.com/my/api-keys
+- 가입만 하면 "개발 연동 체험 상점"으로 테스트 키 발급. 단 "신청 전이라면 개발 연동 체험 상점의 **일부** 테스트 키만 확인할 수 있어요."
+- 자동결제(빌링)는 "서비스마다 다른 상점아이디(MID)에 각각 API 개별 연동 키가 발급" → ⚠️ 체험 상점 키로 빌링키 발급이 되는지는 직접 시험해서 확인.
+- 키 구분: API 개별 연동 키 `test_ck_` / `test_sk_` (우리가 쓰는 키), 결제위젯 키 `test_gck_` / `test_gsk_` (사용 불가). 테스트 키와 라이브 키를 섞으면 `INVALID_API_KEY`.
+
 ### IP 제한 (Vercel에서 문제없음)
 출처: https://docs.tosspayments.com/reference/using-api/api-key-access-policy
 - API 키 접근 정책은 **선택 사항**. IP 또는 **국가**로 제한 가능 ("서버 IP가 자주 바뀌거나 미리 알기 어려우면 `국가`를 선택하세요").
@@ -45,7 +52,7 @@
 - 이벤트: `PAYMENT_STATUS_CHANGED`, `BILLING_DELETED` 등. 개발자센터에서 URL 등록.
 - 10초 안에 200 응답. 실패 시 최대 7회 재전송(1·4·16·64·256·1024·4096분).
 - 서명: `tosspayments-webhook-signature: v1:<base64>,v1:<base64>` → `HMAC-SHA256(보안 키, "{본문}:{transmission-time}")`가 그중 **하나**와 같으면 진짜. 전송 시각이 5분 넘게 차이 나면 처리하지 않기 권장. 결제 웹훅은 검증 후 **결제 조회 API로 금액·상태 재확인**.
-- ⚠️ 문서의 "보안 키" 링크가 지급대행 가이드를 가리킴 → 자동결제 웹훅용 보안 키를 어디서 받는지는 개발자센터에서 확인 필요.
+- ✅ (2026-12-07 재확인, https://docs.tosspayments.com/reference/using-api/api-keys) "보안 키"는 **API 개별 연동 키에만 발급**되며 "지급대행 요청 본문 JWE 암호화용이면서 웹훅 서명 검증에도 쓰여요". → 개발자센터 API 키 메뉴에서 확인. 웹훅 검증 구현 시 사용.
 - 설계: 자동결제 승인은 **동기 응답**으로 결과를 바로 받으므로, 웹훅은 "응답을 놓쳤을 때의 보조 확인" 용도로 쓴다.
 
 ## 2. 스케줄러 (Vercel) — 🔎 (문서 사이트가 자동 접속 방지 화면이라 원문 미확인, 우회하지 않음)
