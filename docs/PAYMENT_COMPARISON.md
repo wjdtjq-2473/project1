@@ -32,7 +32,9 @@
 - 🔎 포트원 예약/반복결제: https://developers.portone.io/opi/ko/integration/start/v2/billing/schedule?v=v2
 - 🔎 포트원 요금제: https://www.portone.io/pricing , https://help.portone.io/category/pricing
 
-## 추천: 토스페이먼츠 직접 연동
+## 결정 (2026-12-07): 토스페이먼츠 직접 연동 ✅
+
+## 추천 이유: 토스페이먼츠 직접 연동
 1. 요금제가 2개(Basic/Pro)뿐이라 여러 PG를 바꿔 쓸 일이 적다 → 포트원의 장점(여러 PG 연결)이 크지 않다.
 2. 포트원을 써도 PG 계약(가입비·수수료)은 따로 필요하다 → 회사 2곳을 관리하게 된다.
 3. 결제일 스케줄러는 PHASE 8에서 자동 동기화용으로 어차피 만든다 → 토스의 "직접 스케줄링"이 큰 부담이 아니다.
