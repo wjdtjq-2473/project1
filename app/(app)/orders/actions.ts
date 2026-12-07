@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
+import { writeBlockedMessage } from "@/lib/billing/access";
 import type { FormState } from "@/lib/auth/validation";
 import { isAppError } from "@/lib/db-errors";
 import { uuidSchema } from "@/lib/integrations/validation";
@@ -11,6 +12,8 @@ import { createClient } from "@/lib/supabase/server";
 /** The seller confirms a returned item is back in stock (sellable). */
 export async function confirmReturnRestockAction(orderItemId: string): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!uuidSchema.safeParse(orderItemId).success) return { status: "error", message: "주문을 찾을 수 없습니다." };
 
   const supabase = await createClient();

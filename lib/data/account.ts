@@ -20,7 +20,7 @@ export async function getMyPlan(userId: string): Promise<PlanInfo | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("subscriptions")
-    .select("plan_id, status, plans(name, max_products, price_krw)")
+    .select("plan_id, status, plans!subscriptions_plan_id_fkey(name, max_products, price_krw)")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw new Error("PLAN_LOAD_FAILED");

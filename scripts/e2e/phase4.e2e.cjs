@@ -22,7 +22,10 @@ async function signup(page, email, business) {
   await page.fill("input[name=passwordConfirm]", "abcd1234");
   await page.check("input[name=agreeTerms]");
   await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/dashboard`);
+  // PHASE 8-2: sign-up continues on the card page (mock test card, no charge).
+  await page.waitForURL(`${BASE}/setup/card`);
+  await page.click("button[type=submit]:has-text('무료 체험 시작')");
+  await page.waitForURL(/\/dashboard/);
 }
 
 // After a form action finishes, React resets the form. Wait for that before typing again.

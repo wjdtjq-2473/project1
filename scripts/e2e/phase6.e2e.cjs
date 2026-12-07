@@ -24,7 +24,10 @@ async function signup(page, email, business) {
   await page.fill("input[name=passwordConfirm]", "abcd1234");
   await page.check("input[name=agreeTerms]");
   await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/dashboard`);
+  // PHASE 8-2: sign-up continues on the card page (mock test card, no charge).
+  await page.waitForURL(`${BASE}/setup/card`);
+  await page.click("button[type=submit]:has-text('무료 체험 시작')");
+  await page.waitForURL(/\/dashboard/);
 }
 
 async function createProduct(page, p) {
@@ -73,7 +76,7 @@ async function actScoped(page, buttonText, expected) {
   );
   assert.deepEqual(sub, { plan_id: "basic", status: "trialing", max_products: 50 });
   await a.goto(`${BASE}/billing`);
-  await a.waitForSelector("text=결제 준비 중");
+  await a.waitForSelector("text=무료 체험 중"); // PHASE 8-2 label for "trialing"
   assert.match(await a.textContent("main"), /Basic[\s\S]*9,900원[\s\S]*상품 최대 50개[\s\S]*Pro[\s\S]*19,900원[\s\S]*상품 무제한 등록/);
   await shot(a, "p6-01-billing");
   ok("new user starts on Basic (trialing, 50 products); billing shows Basic / Pro");

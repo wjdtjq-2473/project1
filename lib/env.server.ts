@@ -77,3 +77,42 @@ export function getEmailFrom(): string {
   const f = process.env.EMAIL_FROM;
   return f && f.trim() !== "" ? f.trim() : RESEND_TEST_SENDER;
 }
+
+export type PaymentMode = "mock" | "toss_test";
+
+/**
+ * Payment mode. Only test modes exist (no business registration yet):
+ *   - "mock" (default): no keys, nothing leaves the server.
+ *   - "toss_test": Toss Payments test keys; the card company is never charged.
+ * Live payments are not implemented.
+ */
+export function getPaymentMode(): PaymentMode {
+  return process.env.PAYMENT_MODE === "toss_test" ? "toss_test" : "mock";
+}
+
+/**
+ * Toss "API 개별 연동 키" for test mode. Throws when missing or when either
+ * key is not a test key (live keys are refused). Never log the values.
+ */
+export function getTossTestKeys(): { clientKey: string; secretKey: string } {
+  const clientKey = process.env.TOSS_CLIENT_KEY?.trim() ?? "";
+  const secretKey = process.env.TOSS_SECRET_KEY?.trim() ?? "";
+  if (!clientKey || !secretKey) {
+    throw new ConfigError("TOSS_CLIENT_KEY와 TOSS_SECRET_KEY가 필요합니다. 토스페이먼츠 개발자센터의 'API 개별 연동 키'(테스트)를 .env.local에 입력하세요.");
+  }
+  if (!clientKey.startsWith("test_ck_") || !secretKey.startsWith("test_sk_")) {
+    throw new ConfigError("테스트 키(test_ck_…, test_sk_…)만 사용할 수 있습니다. 실제 결제(라이브) 키는 지원하지 않습니다.");
+  }
+  return { clientKey, secretKey };
+}
+
+/** True when the configured payment mode has what it needs. */
+export function isPaymentConfigured(): boolean {
+  if (getPaymentMode() === "mock") return true;
+  try {
+    getTossTestKeys();
+    return true;
+  } catch {
+    return false;
+  }
+}

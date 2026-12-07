@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { getSiteUrl } from "@/lib/env";
 import { getEmailFrom, getEmailMode, getResendApiKey, isIntegrationConfigured } from "@/lib/env.server";
 import { computeInventoryMetrics, historyDaysSince, SALES_WINDOW_DAYS } from "@/lib/inventory/calc";
+import { usersWithFullAccess } from "@/lib/billing/access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createMockMailer, createResendMailer, emailErrorMessage, type Mailer, type ResendSendFn } from "./mailer";
 import {
@@ -49,13 +50,15 @@ async function recipientOf(admin: Admin, userId: string, settings: NotificationS
   return data.user?.email ?? null;
 }
 
-type Delivery = { ok: true; mode: Mailer["mode"] } | { ok: false; errorCode: string };
+export type Delivery = { ok: true; mode: Mailer["mode"] } | { ok: false; errorCode: string };
+export type MailKind = "stock_alert" | "test" | "billing";
+const IDEMPOTENCY_PREFIX: Record<MailKind, string> = { stock_alert: "stock-alert", test: "test", billing: "billing" };
 
 /** Log first (pending), send with the log id as idempotency key, then record the result. */
-async function deliver(
+export async function deliver(
   admin: Admin,
   userId: string,
-  kind: "stock_alert" | "test",
+  kind: MailKind,
   to: string,
   mail: { subject: string; text: string; html: string },
   mailer: Mailer,
@@ -82,7 +85,7 @@ async function deliver(
     subject: mail.subject,
     html: mail.html,
     text: mail.text,
-    idempotencyKey: `${kind === "test" ? "test" : "stock-alert"}/${log.id}`,
+    idempotencyKey: `${IDEMPOTENCY_PREFIX[kind]}/${log.id}`,
   });
   await admin
     .from("email_logs")
@@ -106,6 +109,8 @@ export type AlertCheckResult = { escalated: number; emailed: number; status: "se
 export async function checkStockAlerts(userId: string, mailer: Mailer = getMailer()): Promise<AlertCheckResult> {
   if (!isIntegrationConfigured()) return { escalated: 0, emailed: 0, status: "skipped" };
   try {
+    // No alerts for read-only (expired / canceled) or card-less accounts.
+    if (!(await usersWithFullAccess([userId])).has(userId)) return { escalated: 0, emailed: 0, status: "skipped" };
     const admin = createAdminClient();
     const now = new Date();
     const since = new Date(now.getTime() - SALES_WINDOW_DAYS * 86_400_000);

@@ -158,7 +158,18 @@ lib/inventory      재고 계산 순수 함수
 - `scripts/e2e/phase5.e2e.cjs`: 주문 동기화 → 재고 차감·중복 방지·등록 전 주문 제외·반품 재입고·예측·대시보드 그래프
 - `scripts/e2e/phase7_5.e2e.cjs`: 테스트 모드 표시, 설정 저장/검증, 테스트 메일, 재고 부족 알림 1회·재알림·끄기, 주문 동기화 알림, 다른 고객 차단
 - `scripts/e2e/phase7.e2e.cjs`: 부분 취소 반영·표시, 키 만료일 표시/경고/추정, `--live-off`로 실제 모드 안전장치 확인
+- `scripts/e2e/phase8.e2e.cjs`: 카드 등록·체험·7일 전 안내·동의/미동의·재활성화·월 결제·실패 재시도·해지·요금제 변경·동시 실행 중복 결제 방지
 - `scripts/e2e/phase6.e2e.cjs`: 요금제·발주 추천·CSV(수식 방지)·자동 동기화(재시도·일시 중지·cron 인증)·테스트 데이터 정리·사용자 격리
+
+## 구독 결제 (PHASE 8-2, 테스트 모드만)
+- 결정·근거: `docs/PAYMENT_COMPARISON.md`, `docs/PHASE8_NOTES.md` (토스페이먼츠 직접 연동, 확인한 API만 사용).
+- 상태: `incomplete`(카드 없음 → 카드 등록 화면만) → `trialing`(30일) → `active` / `past_due`(7일 재시도) → `expired`·`canceled`(보기만 가능, 데이터 보관).
+- `lib/billing/policy.ts`: 순수 규칙(날짜 계산 KST, 다음 할 일 결정, orderId). `provider.ts`(가상 결제) · `toss.ts`(테스트 키, 60초 이상 타임아웃, `Idempotency-Key`).
+- `lib/billing/service.ts`: 카드 등록(빌링키 AES-256-GCM 암호화 저장, 카드번호 미저장), 동의, 해지, 요금제 변경, 결제 실행, 결과 불명확 시 주문번호로 재확인.
+- 중복 결제 방지: 결제 전 `payments` 행 먼저 기록 + `order_id` 고유 + 결제일마다 "진행 중/완료" 1건만 허용하는 고유 인덱스.
+- 매일 실행: `/api/cron/billing` (`CRON_SECRET`). 테스트 도구: '구독 및 결제' 화면의 지금 실행 · 하루 지나게 하기 · 다음 일정으로 건너뛰기.
+- 보기만 가능: 서버 액션에서 차단 + DB 트리거(`enforce_write_access`)로 사용자 로그인으로 직접 바꾸는 것도 차단. 자동 동기화·재고 알림도 멈춤.
+- 웹훅: 미구현(보안 키 발급 위치 ⚠️ 미확인). 결제는 동기 응답으로 결과를 받음.
 
 ## 배포와 고정 IP (설계 방향)
 - 웹 앱: Vercel.

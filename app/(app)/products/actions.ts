@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
+import { writeBlockedMessage } from "@/lib/billing/access";
 import { type FormState, formToObject, toFieldErrors } from "@/lib/auth/validation";
 import { getMyPlan } from "@/lib/data/account";
 import { countProducts } from "@/lib/data/products";
@@ -33,6 +34,8 @@ function revalidateProductViews(productId?: string) {
 
 export async function createProductAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   const values = formToObject(formData);
   const parsed = createProductSchema.safeParse(values);
   if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
@@ -107,6 +110,8 @@ export async function updateProductAction(
   formData: FormData,
 ): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!productIdSchema.safeParse(productId).success) return { status: "error", message: "상품을 찾을 수 없습니다." };
 
   const values = formToObject(formData);
@@ -148,6 +153,8 @@ export async function updateProductAction(
 
 export async function deleteProductAction(productId: string): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!productIdSchema.safeParse(productId).success) return { status: "error", message: "상품을 찾을 수 없습니다." };
 
   const supabase = await createClient();
@@ -173,6 +180,8 @@ export async function adjustStockAction(
   formData: FormData,
 ): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!productIdSchema.safeParse(productId).success) return { status: "error", message: "상품을 찾을 수 없습니다." };
 
   const values = formToObject(formData);

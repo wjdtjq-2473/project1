@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
+import { writeBlockedMessage } from "@/lib/billing/access";
 import { type FormState, toFieldErrors } from "@/lib/auth/validation";
 import { isIntegrationConfigured } from "@/lib/env.server";
 import { runAutoSyncForUser } from "@/lib/integrations/auto-sync";
@@ -38,6 +39,8 @@ async function guarded(label: string, fn: () => Promise<FormState>): Promise<For
 
 export async function connectAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   // Read only the expected fields. Keys are never echoed back in `values`.
   const raw = {
     vendorId: String(formData.get("vendorId") ?? ""),
@@ -58,6 +61,8 @@ export async function connectAction(_prev: FormState, formData: FormData): Promi
 
 export async function testConnectionAction(): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
   const state = await guarded("test", async () => toState(await retestConnection(user.id)));
   revalidateIntegrationViews();
@@ -76,6 +81,8 @@ export async function disconnectAction(): Promise<FormState> {
 
 export async function syncProductsAction(): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
   const state = await guarded("sync", async () => toState(await syncProducts(user.id, "manual")));
   revalidateIntegrationViews();
@@ -85,6 +92,8 @@ export async function syncProductsAction(): Promise<FormState> {
 
 export async function syncOrdersAction(): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
   const state = await guarded("order sync", async () => toState(await syncOrders(user.id, "manual")));
   revalidateIntegrationViews();
@@ -111,6 +120,8 @@ async function reconcileAfterLinkChange(supabase: Awaited<ReturnType<typeof crea
  */
 export async function linkCoupangItemAction(itemId: string, productId: string): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!uuidSchema.safeParse(itemId).success || !uuidSchema.safeParse(productId).success) {
     return { status: "error", message: "대상을 찾을 수 없습니다." };
   }
@@ -136,6 +147,8 @@ export async function linkCoupangItemAction(itemId: string, productId: string): 
 
 export async function unlinkCoupangItemAction(itemId: string): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!uuidSchema.safeParse(itemId).success) return { status: "error", message: "쿠팡 옵션을 찾을 수 없습니다." };
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -178,6 +191,10 @@ async function updateAutoSync(userId: string, values: Record<string, unknown>): 
 
 export async function setAutoSyncAction(enabled: boolean): Promise<FormState> {
   const user = await requireUser();
+  if (enabled) {
+    const blocked = await writeBlockedMessage(user.id);
+    if (blocked) return { status: "error", message: blocked };
+  }
   if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
   // Turning it on again also clears a pause and the failure count.
   const values = enabled ? { auto_sync: true, auto_sync_failures: 0, auto_sync_paused_at: null } : { auto_sync: false };
@@ -188,6 +205,8 @@ export async function setAutoSyncAction(enabled: boolean): Promise<FormState> {
 
 export async function resumeAutoSyncAction(): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
   if (!(await updateAutoSync(user.id, { auto_sync: true, auto_sync_failures: 0, auto_sync_paused_at: null }))) {
     return { status: "error", message: "먼저 쿠팡 계정을 연결해 주세요." };
@@ -203,6 +222,8 @@ export async function resumeAutoSyncAction(): Promise<FormState> {
  */
 export async function runAutoSyncNowAction(): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (!isIntegrationConfigured()) return { status: "error", message: NOT_CONFIGURED };
   const state = await guarded("auto sync now", async () => {
     // Stop at the first problem so one click counts as at most one failed attempt.
@@ -227,6 +248,8 @@ export async function runAutoSyncNowAction(): Promise<FormState> {
 
 export async function purgeTestDataAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  const blocked = await writeBlockedMessage(user.id);
+  if (blocked) return { status: "error", message: blocked };
   if (String(formData.get("confirm") ?? "").trim() !== PURGE_CONFIRM_WORD) {
     return { status: "error", message: `확인을 위해 '${PURGE_CONFIRM_WORD}'를 정확히 입력해 주세요.` };
   }

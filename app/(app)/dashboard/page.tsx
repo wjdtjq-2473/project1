@@ -65,6 +65,9 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   return (
     <div className="space-y-6">
       {sp.notice === "password-updated" && <Alert tone="success">비밀번호가 변경되었습니다.</Alert>}
+      {sp.notice === "trial_started" && (
+        <Alert tone="success">카드를 등록했습니다. 오늘부터 30일 무료 체험이 시작됩니다. 체험 종료 7일 전에 안내해 드리며, 동의하지 않으면 결제되지 않습니다.</Alert>
+      )}
       {integration && integration.status !== "disconnected" && (
         <KeyExpiryAlert expiresAt={integration.key_expires_at} estimated={integration.key_expiry_estimated} />
       )}

@@ -28,11 +28,12 @@ run("database: RLS, constraints and stock ledger", () => {
     );
 
   // ---------------------------------------------------------------- signup
-  it("creates a profile and a Basic (trialing) subscription on signup", async () => {
+  it("creates a profile and a Basic subscription waiting for a card (incomplete) on signup", async () => {
     const p = await db.query(`select business_name from public.profiles where user_id = $1`, [alice]);
     expect(p.rows[0].business_name).toBe("앨리스상점");
-    const s = await db.query(`select plan_id, status from public.subscriptions where user_id = $1`, [bob]);
-    expect(s.rows[0]).toEqual({ plan_id: "basic", status: "trialing" });
+    const fresh = await createUser(db, "fresh-signup@example.com", undefined, { card: false });
+    const s = await db.query(`select plan_id, status from public.subscriptions where user_id = $1`, [fresh]);
+    expect(s.rows[0]).toEqual({ plan_id: "basic", status: "incomplete" });
   });
 
   // ---------------------------------------------------------------- isolation
@@ -101,7 +102,7 @@ run("database: RLS, constraints and stock ledger", () => {
     );
 
     // Pro (server-side change) is unlimited.
-    await db.query(`update public.subscriptions set plan_id = 'pro' where user_id = $1`, [carol]);
+    await db.query(`update public.subscriptions set plan_id = 'pro', status = 'active' where user_id = $1`, [carol]);
     await as(
       db,
       "authenticated",

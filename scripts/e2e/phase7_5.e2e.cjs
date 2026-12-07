@@ -31,7 +31,10 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   await a.fill("input[name=passwordConfirm]", "abcd1234");
   await a.check("input[name=agreeTerms]");
   await a.click("button[type=submit]");
-  await a.waitForURL(`${BASE}/dashboard`);
+  // PHASE 8-2: sign-up continues on the card page (mock test card, no charge).
+  await a.waitForURL(`${BASE}/setup/card`);
+  await a.click("button[type=submit]:has-text('무료 체험 시작')");
+  await a.waitForURL(/\/dashboard/);
   const { rows: [{ id: userId }] } = await db.query(`select id from auth.users where email = $1`, [email]);
   const logs = async () =>
     (await db.query(`select kind, mode, status, to_email, subject, body_text from public.email_logs where user_id = $1 order by created_at`, [userId])).rows;
@@ -172,7 +175,10 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   await b.fill("input[name=passwordConfirm]", "abcd1234");
   await b.check("input[name=agreeTerms]");
   await b.click("button[type=submit]");
-  await b.waitForURL(`${BASE}/dashboard`);
+  // PHASE 8-2: sign-up continues on the card page (mock test card, no charge).
+  await b.waitForURL(`${BASE}/setup/card`);
+  await b.click("button[type=submit]:has-text('무료 체험 시작')");
+  await b.waitForURL(/\/dashboard/);
   await b.goto(`${BASE}/settings`);
   await b.waitForSelector("text=아직 보낸 메일이 없습니다.");
   ok("another seller's outbox is empty (cannot see the first seller's mails)");

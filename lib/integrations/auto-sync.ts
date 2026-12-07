@@ -1,4 +1,5 @@
 import "server-only";
+import { usersWithFullAccess } from "@/lib/billing/access";
 import { getCoupangMode } from "@/lib/env.server";
 import {
   afterFailure,
@@ -107,8 +108,11 @@ export async function runScheduledSync(job: AutoSyncJob, budgetMs = 50_000): Pro
   if (error) throw new Error(`AUTO_SYNC_LIST_FAILED:${error.code}`);
 
   const now = new Date();
-  const due = ((data ?? []) as AutoRow[]).filter((r) => isAutoSyncDue(job, r[col], now));
-  const summary: BatchSummary = { job, candidates: due.length, success: 0, failed: 0, paused: 0, skipped: 0, remaining: 0 };
+  const dueAll = ((data ?? []) as AutoRow[]).filter((r) => isAutoSyncDue(job, r[col], now));
+  // Read-only (expired / canceled) and card-less accounts are not synced.
+  const allowed = await usersWithFullAccess(dueAll.map((r) => r.user_id));
+  const due = dueAll.filter((r) => allowed.has(r.user_id));
+  const summary: BatchSummary = { job, candidates: due.length, success: 0, failed: 0, paused: 0, skipped: dueAll.length - due.length, remaining: 0 };
 
   for (let i = 0; i < due.length; i++) {
     if (Date.now() - started > budgetMs) {

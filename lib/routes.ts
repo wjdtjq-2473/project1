@@ -8,6 +8,7 @@ export const PROTECTED_PREFIXES = [
   "/integrations",
   "/settings",
   "/billing",
+  "/setup",
 ] as const;
 
 /** Pages a signed-in user does not need (they are sent to the dashboard). */
