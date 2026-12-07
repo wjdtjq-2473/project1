@@ -9,6 +9,7 @@ import { runAutoSyncForUser } from "@/lib/integrations/auto-sync";
 import { disconnect, retestConnection, saveAndTestConnection, syncOrders, syncProducts } from "@/lib/integrations/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { connectionSchema, PURGE_CONFIRM_WORD, uuidSchema } from "@/lib/integrations/validation";
+import { checkStockAlerts } from "@/lib/notifications/service";
 import { createClient } from "@/lib/supabase/server";
 
 const NOT_CONFIGURED = "서버 설정이 완료되지 않아 쿠팡 연동을 사용할 수 없습니다. 설정 안내를 확인해 주세요.";
@@ -100,6 +101,7 @@ export async function syncOrdersAction(): Promise<FormState> {
 async function reconcileAfterLinkChange(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { error } = await supabase.rpc("reconcile_order_stock", { p_user_id: userId });
   if (error) console.error("[integrations] reconcile after link failed", error.code);
+  await checkStockAlerts(userId);
 }
 
 /**
@@ -235,6 +237,7 @@ export async function purgeTestDataAction(_prev: FormState, formData: FormData):
     return { status: "error", message: GENERIC_ERROR };
   }
   const r = (data ?? {}) as { orders?: number; items?: number; products_restored?: number };
+  await checkStockAlerts(user.id);
   revalidateIntegrationViews();
   revalidatePath("/orders");
   revalidatePath("/inventory");

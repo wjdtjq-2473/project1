@@ -79,7 +79,8 @@ StockPilot의 모든 고객 데이터가 여기에 저장됩니다. 무료 요�
 | `20261207000001_service_role_grants.sql` | PHASE 4 (서버 권한 추가) | ✅ 실행함 |
 | `20261208000001_orders_phase5.sql` | PHASE 5 (주문 → 재고) | ✅ 실행함 |
 | `20261209000001_phase6_plans_cleanup_autosync.sql` | PHASE 6 (요금제 · 테스트 데이터 정리 · 자동 동기화) | ✅ 실행함 |
-| `20261210000001_phase7_partial_cancel_key_expiry.sql` | PHASE 7 (부분 취소 · API 키 만료일) | ⬜ 실행 필요 |
+| `20261210000001_phase7_partial_cancel_key_expiry.sql` | PHASE 7 (부분 취소 · API 키 만료일) | ✅ 실행함 |
+| `20261211000001_phase7_5_stock_alert_email.sql` | PHASE 7.5 (재고 부족 이메일 알림) | ⬜ 실행 필요 |
 
 > PHASE 6 마이그레이션은 요금제를 Basic(9,900원/50개) · Pro(19,900원/무제한)로 바꿉니다.
 > 기존 Free/Starter 사용자는 Basic으로 옮겨지고, Free/Starter 요금제는 삭제됩니다.

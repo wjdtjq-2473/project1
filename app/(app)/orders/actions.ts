@@ -5,11 +5,12 @@ import { requireUser } from "@/lib/auth/session";
 import type { FormState } from "@/lib/auth/validation";
 import { isAppError } from "@/lib/db-errors";
 import { uuidSchema } from "@/lib/integrations/validation";
+import { checkStockAlerts } from "@/lib/notifications/service";
 import { createClient } from "@/lib/supabase/server";
 
 /** The seller confirms a returned item is back in stock (sellable). */
 export async function confirmReturnRestockAction(orderItemId: string): Promise<FormState> {
-  await requireUser();
+  const user = await requireUser();
   if (!uuidSchema.safeParse(orderItemId).success) return { status: "error", message: "주문을 찾을 수 없습니다." };
 
   const supabase = await createClient();
@@ -24,6 +25,7 @@ export async function confirmReturnRestockAction(orderItemId: string): Promise<F
     return { status: "error", message: "재입고하지 못했습니다. 잠시 후 다시 시도해 주세요." };
   }
 
+  await checkStockAlerts(user.id); // stock went up: lowers the stored alert level
   revalidatePath("/orders");
   revalidatePath("/inventory");
   revalidatePath("/dashboard");

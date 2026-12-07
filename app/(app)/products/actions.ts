@@ -14,6 +14,7 @@ import {
   stockAdjustSchema,
   updateProductSchema,
 } from "@/lib/products/validation";
+import { checkStockAlerts } from "@/lib/notifications/service";
 import { createClient } from "@/lib/supabase/server";
 
 const GENERIC_ERROR = "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.";
@@ -95,6 +96,7 @@ export async function createProductAction(_prev: FormState, formData: FormData):
     }
   }
 
+  await checkStockAlerts(user.id);
   revalidateProductViews();
   redirect(`/products/${data.id}?notice=${notice}`);
 }
@@ -139,6 +141,7 @@ export async function updateProductAction(
   }
   if (count !== 1) return { status: "error", message: "상품을 찾을 수 없습니다.", values };
 
+  await checkStockAlerts(user.id); // safety stock / lead time can change the level
   revalidateProductViews(productId);
   redirect(`/products/${productId}?notice=updated`);
 }
@@ -204,6 +207,7 @@ export async function adjustStockAction(
     return { status: "error", message: "재고를 조정하지 못했습니다. 잠시 후 다시 시도해 주세요.", values };
   }
 
+  await checkStockAlerts(user.id);
   revalidateProductViews(productId);
   return { status: "success", message: "재고를 조정했습니다." };
 }

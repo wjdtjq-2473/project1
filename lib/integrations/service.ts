@@ -6,6 +6,7 @@ import { credentialContext, decryptSecret, encryptSecret } from "@/lib/crypto/cr
 import { isUniqueViolation } from "@/lib/db-errors";
 import { type CoupangMode, getCoupangMode, getCredentialsEncryptionKey } from "@/lib/env.server";
 import { type ConnectionInput, KEY_VALID_DAYS } from "@/lib/integrations/validation";
+import { checkStockAlerts } from "@/lib/notifications/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -462,6 +463,7 @@ export function syncOrders(userId: string, trigger: Trigger = "manual", attempt 
 
     const { data: applied, error: reconcileError } = await admin.rpc("reconcile_order_stock", { p_user_id: userId });
     if (reconcileError) throw new Error(`RECONCILE_FAILED:${reconcileError.code}`);
+    await checkStockAlerts(userId);
 
     const { count: unlinkedCount } = await admin
       .from("order_items")

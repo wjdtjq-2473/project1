@@ -51,3 +51,29 @@ export function getCronSecret(): string | null {
   const s = process.env.CRON_SECRET;
   return s && s.length >= 16 ? s : null;
 }
+
+export type EmailMode = "mock" | "resend";
+
+/**
+ * E-mail sending mode. Anything other than an explicit "resend" is the test
+ * mode: nothing leaves the server, mails are kept in the in-app outbox.
+ */
+export function getEmailMode(): EmailMode {
+  return process.env.EMAIL_MODE === "resend" ? "resend" : "mock";
+}
+
+/** Resend API key (server only). Null when not set. Never log it. */
+export function getResendApiKey(): string | null {
+  const k = process.env.RESEND_API_KEY;
+  return k && k.trim() !== "" ? k.trim() : null;
+}
+
+/**
+ * Sender. Without a verified domain only Resend's test sender works, and it
+ * can deliver only to the Resend account owner's own address (official docs).
+ */
+export const RESEND_TEST_SENDER = "StockPilot <onboarding@resend.dev>";
+export function getEmailFrom(): string {
+  const f = process.env.EMAIL_FROM;
+  return f && f.trim() !== "" ? f.trim() : RESEND_TEST_SENDER;
+}

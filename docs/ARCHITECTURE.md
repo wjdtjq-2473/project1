@@ -105,6 +105,20 @@ lib/inventory      재고 계산 순수 함수
   **스케줄러(예: Vercel Cron) 연결은 PHASE 8**에서 공식 문서 확인 후. 지금은 '지금 자동 동기화 실행(테스트)' 버튼으로만 실행.
 - 목록 조회는 1,000행씩 나눠 읽음 (Supabase API 한 번 응답 최대 행 수 대비, Pro 무제한 대응).
 
+## 재고 부족 이메일 알림 (PHASE 7.5)
+- 근거: `docs/RESEND_NOTES.md` (Resend 공식 문서 확인 결과표).
+- 모드: `EMAIL_MODE=resend` + `RESEND_API_KEY`일 때만 실제 발송. 그 밖에는 테스트 모드(발송 없음, `email_logs`에 저장해 설정 화면 '보낸 메일함(테스트)'에 표시).
+- 도메인 미인증이면 보내는 주소는 `onboarding@resend.dev` → **Resend 가입 본인 주소로만** 도착 (공식 제한). 도메인 인증 후 `EMAIL_FROM` 설정.
+- 규칙 (`lib/notifications/stock-alert.ts`): 단계 none < reorder(발주 필요) < stockout(재고 부족).
+  올라갈 때만 알림, 내려가면 저장 단계만 낮춤(정상이면 삭제) → 다시 나빠지면 다시 알림. 한 번의 확인에서 나빠진 상품은 메일 1통으로 묶음.
+- `escalate_stock_alerts()` (서버 전용 DB 함수): 상품 행을 잠그고 단계 저장 + 새로 나빠진 것만 반환 → 동시에 두 번 실행돼도 한 번만 알림.
+- 알림을 꺼도 단계는 계속 기록 → 다시 켤 때 예전 상품이 한꺼번에 오지 않음. 비활성 상품은 알림 없음.
+- 확인 시점 (`checkStockAlerts`): 주문 동기화(수동·자동), 상품 등록/수정, 재고 조정, 반품 재입고, 옵션 연결, 테스트 데이터 정리 뒤.
+  실패해도 원래 작업은 실패시키지 않음 (로그에는 짧은 코드만).
+- 발송: 로그 먼저 기록(pending) → 로그 id로 Resend 중복 방지 키(`stock-alert/<id>`) → 결과 기록. 429·5xx·네트워크 오류는 같은 키로 1번 재시도, 한도 초과는 재시도 안 함.
+- 메일의 상품명은 HTML 이스케이프, 제목은 한 줄로. 보낸 메일함은 본문을 글자로만 표시(HTML로 렌더링하지 않음).
+- 표: `notification_settings`(본인 행 읽기/쓰기), `stock_alert_state`·`email_logs`(본인 읽기만, 쓰기는 서버만).
+
 ## 실제 쿠팡 연동 (PHASE 7, 검증 전 베타)
 - 근거: `docs/COUPANG_API_NOTES.md` (공식 문서 확인 결과표). 문서에 없는 필드·주소는 쓰지 않음.
 - 켜는 조건: `COUPANG_MODE=live` **그리고** `COUPANG_LIVE_BETA=true`. 아니면 요청을 보내지 않고 안내 문구만 반환.
@@ -142,6 +156,7 @@ lib/inventory      재고 계산 순수 함수
 - `scripts/e2e/phase3.e2e.cjs`: 실제 브라우저(Playwright)로 회원가입~상품 관리 전 과정 자동 확인
 - `scripts/e2e/phase4.e2e.cjs`: 쿠팡 Mock 연결·오류·동기화·연결/해제·사용자 격리·키 유출 여부 확인
 - `scripts/e2e/phase5.e2e.cjs`: 주문 동기화 → 재고 차감·중복 방지·등록 전 주문 제외·반품 재입고·예측·대시보드 그래프
+- `scripts/e2e/phase7_5.e2e.cjs`: 테스트 모드 표시, 설정 저장/검증, 테스트 메일, 재고 부족 알림 1회·재알림·끄기, 주문 동기화 알림, 다른 고객 차단
 - `scripts/e2e/phase7.e2e.cjs`: 부분 취소 반영·표시, 키 만료일 표시/경고/추정, `--live-off`로 실제 모드 안전장치 확인
 - `scripts/e2e/phase6.e2e.cjs`: 요금제·발주 추천·CSV(수식 방지)·자동 동기화(재시도·일시 중지·cron 인증)·테스트 데이터 정리·사용자 격리
 
