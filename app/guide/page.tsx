@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SessionNav } from "@/components/auth/session-nav";
 import { Logo } from "@/components/logo";
 import { PrintButton } from "@/components/guide/print-button";
 
@@ -73,11 +74,9 @@ export default function GuidePage() {
           <Link href="/">
             <Logo />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <PrintButton />
-            <Link href="/dashboard" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
-              StockPilot 열기
-            </Link>
+            <SessionNav />
           </div>
         </div>
       </header>

@@ -111,15 +111,23 @@ export function AppShell({
         {/* Mobile top bar */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-navy-900 px-4 lg:hidden">
           <Logo href="/dashboard" inverted />
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="rounded-md p-2 text-white hover:bg-navy-800"
-            aria-label="메뉴 열기"
-            aria-expanded={open}
-          >
-            <Menu className="h-6 w-6" aria-hidden />
-          </button>
+          <div className="flex items-center gap-1">
+            <form action={signOut}>
+              <button type="submit" className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-sm font-medium text-navy-100 hover:bg-navy-800 hover:text-white">
+                <LogOut className="h-4 w-4" aria-hidden />
+                로그아웃
+              </button>
+            </form>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="rounded-md p-2 text-white hover:bg-navy-800"
+              aria-label="메뉴 열기"
+              aria-expanded={open}
+            >
+              <Menu className="h-6 w-6" aria-hidden />
+            </button>
+          </div>
         </header>
 
         {open && (

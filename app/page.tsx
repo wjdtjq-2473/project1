@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SessionNav } from "@/components/auth/session-nav";
 import { Logo } from "@/components/logo";
 
 // Minimal home page: the promise in three lines, the trial terms, the guide.
@@ -7,14 +8,7 @@ export default function Home() {
     <div className="flex flex-1 flex-col bg-navy-900 text-white">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5">
         <Logo inverted />
-        <nav className="flex items-center gap-2">
-          <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-medium text-navy-100 hover:text-white">
-            로그인
-          </Link>
-          <Link href="/signup" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold hover:bg-brand-500">
-            무료로 시작하기
-          </Link>
-        </nav>
+        <SessionNav tone="dark" />
       </header>
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-16">
         <p className="mb-3 text-sm font-semibold text-brand-500">쿠팡 판매자를 위한 재고 관리</p>
