@@ -6,6 +6,18 @@ const { Client } = require("pg");
 const assert = require("node:assert/strict");
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+
+/** PHASE 8-3: a successful connect now syncs and may jump to /integrations/bulk. */
+async function afterConnect(p) {
+  for (let i = 0; i < 120; i++) {
+    if (p.url().includes("/integrations/bulk")) break;
+    if ((await p.locator("text=쿠팡 연결에 성공했습니다.").count().catch(() => 0)) > 0) break;
+    await p.waitForTimeout(500);
+  }
+  if (p.url().includes("/integrations/bulk")) await p.goto(`${BASE}/integrations`);
+  await p.waitForSelector("main >> text=연결 성공");
+}
+
 const DB_URL = process.env.E2E_DB_URL ?? "postgres://postgres@127.0.0.1:54329/sp_e2e";
 const SHOTS = process.argv[2];
 const stamp = Date.now();
@@ -31,9 +43,6 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   await a.fill("input[name=passwordConfirm]", "abcd1234");
   await a.check("input[name=agreeTerms]");
   await a.click("button[type=submit]");
-  // PHASE 8-2: sign-up continues on the card page (mock test card, no charge).
-  await a.waitForURL(`${BASE}/setup/card`);
-  await a.click("button[type=submit]:has-text('무료 체험 시작')");
   await a.waitForURL(/\/dashboard/);
   const { rows: [{ id: userId }] } = await db.query(`select id from auth.users where email = $1`, [email]);
   const logs = async () =>
@@ -148,15 +157,17 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   await a.fill("input[name=accessKey]", "ak-e2e");
   await a.fill("input[name=secretKey]", "sk-e2e");
   await a.click("main form:has(input[name=vendorId]) button[type=submit]");
-  await a.waitForSelector("text=쿠팡 연결에 성공했습니다.");
+  await afterConnect(a);
   await a.click("main button:has-text('1. 상품 불러오기')");
   await a.waitForSelector("text=쿠팡 옵션 6개를 불러왔습니다.");
   await a.goto(`${BASE}/integrations?link=unlinked`);
+  // 8-3: orders were already pulled in at connect, so linking applies them;
+  // count from before the link (one alert in total, from the link or the sync).
+  const before = (await logs()).length;
   await a.click("main tr:has-text('MOCK-VI-1001') >> text=연결하기");
   await a.waitForURL(/\/integrations\/items\//);
   await a.click("main li:has-text('AL-SYNC') button:has-text('이 상품과 연결')");
   await a.waitForSelector("text=쿠팡 옵션을 내 상품과 연결했습니다.");
-  const before = (await logs()).length;
   await a.click("main button:has-text('2. 주문 불러오기')");
   await a.waitForSelector("text=건을 반영했습니다");
   const { rows: [sp] } = await db.query(`select current_stock from public.products where user_id = $1 and sku = 'AL-SYNC'`, [userId]);
@@ -165,7 +176,7 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   assert.equal(l.length, before + 1);
   assert.equal(l.at(-1).kind, "stock_alert");
   assert.match(l.at(-1).body_text, /\[재고 부족\] 동기화 알림 상품/);
-  ok(`order sync dropped stock 6 → ${sp.current_stock}: one 재고 부족 alert sent from the sync`);
+  ok(`linked orders dropped stock 6 → ${sp.current_stock}: exactly one 재고 부족 alert (link + order sync)`);
 
   // 10. Another user cannot see these logs (RLS through the app).
   const b = await (await browser.newContext()).newPage();
@@ -175,9 +186,6 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   await b.fill("input[name=passwordConfirm]", "abcd1234");
   await b.check("input[name=agreeTerms]");
   await b.click("button[type=submit]");
-  // PHASE 8-2: sign-up continues on the card page (mock test card, no charge).
-  await b.waitForURL(`${BASE}/setup/card`);
-  await b.click("button[type=submit]:has-text('무료 체험 시작')");
   await b.waitForURL(/\/dashboard/);
   await b.goto(`${BASE}/settings`);
   await b.waitForSelector("text=아직 보낸 메일이 없습니다.");

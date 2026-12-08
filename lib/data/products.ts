@@ -12,7 +12,7 @@ import { PRODUCT_COLUMNS, type Product, type StockMovement } from "@/lib/product
 export const PRODUCT_PAGE_SIZE = 20;
 
 function normalize(row: Record<string, unknown>): Product {
-  return { ...(row as Product), unit_cost: row.unit_cost === null ? null : Number(row.unit_cost) };
+  return { ...(row as Product), unit_cost: row.unit_cost === null ? null : Number(row.unit_cost), sale_price: row.sale_price == null ? null : Number(row.sale_price) };
 }
 
 export async function listProducts(userId: string, query: ProductListQuery) {

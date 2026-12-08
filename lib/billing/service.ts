@@ -150,9 +150,10 @@ export async function startCardRegistration(userId: string): Promise<{ mode: Pay
 }
 
 /**
- * Exchange the authKey from the card window for a billing key, store it
- * encrypted, and start the 30-day trial for a first registration.
- * No money is taken here.
+ * Exchange the authKey from the card window for a billing key and store it
+ * encrypted. No money is taken here. Since 8-3 the trial starts at sign-up,
+ * so this only stores the card; `firstTrial` covers accounts still left in
+ * the old "incomplete" state.
  */
 export async function completeCardRegistration(userId: string, authKey: string, customerKey: string): Promise<{ firstTrial: boolean }> {
   const admin = createAdminClient();
@@ -232,6 +233,7 @@ export async function giveConsent(userId: string): Promise<BillingOutcome> {
   const consent = { consented_at: now.toISOString(), consent_plan_id: plan.id, consent_amount: plan.price_krw, cancel_at_period_end: false };
 
   if (sub.status === "trialing") {
+    if (!sub.billing_key_encrypted) throw new BillingError("먼저 카드를 등록해 주세요.");
     await updateSub(admin, userId, consent);
     return { notice: "consented", message: `유료 전환에 동의했습니다. 체험이 끝나는 날 ${plan.name} 월 ${plan.price_krw.toLocaleString("ko-KR")}원이 결제됩니다.` };
   }
@@ -479,7 +481,7 @@ export async function runBillingForUser(userId: string, now: Date = new Date()):
           admin,
           userId,
           buildTrialNoticeEmail(
-            { trialEndsAt: new Date(sub.trial_ends_at), planName: plan.name, amount: plan.price_krw, cardLabel: sub.card_number_masked, testMode: true },
+            { trialEndsAt: new Date(sub.trial_ends_at), planName: plan.name, amount: plan.price_krw, hasCard: Boolean(sub.billing_key_encrypted), cardLabel: sub.card_number_masked, testMode: true },
             getSiteUrl(),
           ),
         );

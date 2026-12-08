@@ -77,6 +77,12 @@ describe("decide: trial", () => {
   it("does nothing early in the trial", () => {
     expect(decide(state(), addDays(T0, 10), priceOf).kind).toBe("none");
   });
+  it("trial without a card (8-3): notice 7 days before, then expires without charging", () => {
+    const noCard = state({ has_card: false });
+    expect(decide(noCard, addDays(T0, 22), priceOf).kind).toBe("none");
+    expect(decide(noCard, addDays(T0, 23), priceOf).kind).toBe("send_trial_notice");
+    expect(decide({ ...noCard, trial_notice_sent_at: addDays(T0, 23) }, addDays(T0, 30), priceOf)).toEqual({ kind: "expire", reason: "no_card" });
+  });
   it("sends the notice 7 days before the end, once", () => {
     expect(decide(state(), addDays(T0, 23), priceOf).kind).toBe("send_trial_notice");
     expect(decide(state({ trial_notice_sent_at: addDays(T0, 23) }), addDays(T0, 24), priceOf).kind).toBe("none");
@@ -194,7 +200,7 @@ describe("Toss provider (fake network)", () => {
 
 describe("billing e-mails", () => {
   it("trial notice states date, price, method and how to cancel", () => {
-    const m = buildTrialNoticeEmail({ trialEndsAt: new Date("2027-01-31T01:00:00Z"), planName: "Basic", amount: 9900, cardLabel: "9999-00**-****-1234", testMode: true }, "https://x.test");
+    const m = buildTrialNoticeEmail({ trialEndsAt: new Date("2027-01-31T01:00:00Z"), planName: "Basic", amount: 9900, hasCard: true, cardLabel: "9999-00**-****-1234", testMode: true }, "https://x.test");
     expect(m.text).toContain("2027년 1월 31일");
     expect(m.text).toContain("9,900원");
     expect(m.text).toContain("9999-00**-****-1234");
@@ -202,6 +208,12 @@ describe("billing e-mails", () => {
     expect(m.text).toContain("동의하지 않으면 결제하지 않으며");
     expect(m.text).toContain("실제로 청구되지 않습니다");
     expect(m.subject).not.toContain("\n");
+  });
+  it("trial notice without a card asks for the card and consent", () => {
+    const m = buildTrialNoticeEmail({ trialEndsAt: new Date("2027-01-31T01:00:00Z"), planName: "Basic", amount: 9900, hasCard: false, cardLabel: null, testMode: true }, "https://x.test");
+    expect(m.text).toContain("카드를 등록하고 유료 전환에 동의해 주세요");
+    expect(m.text).toContain("아직 등록된 카드가 없습니다");
+    expect(m.text).toContain("카드 등록하고 동의하기");
   });
   it("escapes HTML in provider messages", () => {
     const m = buildPaymentFailedEmail({ planName: "Basic", amount: 9900, reason: "<b>x</b>", graceEndsAt: T0, testMode: false }, "https://x.test");

@@ -82,6 +82,10 @@ StockPilot의 모든 고객 데이터가 여기에 저장됩니다. 무료 요�
 | `20261210000001_phase7_partial_cancel_key_expiry.sql` | PHASE 7 (부분 취소 · API 키 만료일) | ✅ 실행함 |
 | `20261211000001_phase7_5_stock_alert_email.sql` | PHASE 7.5 (재고 부족 이메일 알림) | ✅ 실행함 |
 | `20261212000001_phase8_subscription_billing.sql` | PHASE 8-2 (구독 결제 · 테스트 모드) | ✅ 실행함 |
+| `20261213000001_phase8_3_trial_without_card_sale_price.sql` | PHASE 8-3 (카드 없이 체험 시작 · 판매가) | ⬜ 실행 필요 |
+
+> PHASE 8-3 마이그레이션은 가입하면 바로 30일 체험을 시작하게 바꾸고(카드 없음), 카드 등록 단계에서 멈춰 있던
+> 계정(`incomplete`)은 실행한 날부터 30일 체험으로 바꿉니다. 상품에 `sale_price`(판매가, 선택) 칸을 더합니다.
 
 > PHASE 6 마이그레이션은 요금제를 Basic(9,900원/50개) · Pro(19,900원/무제한)로 바꿉니다.
 > 기존 Free/Starter 사용자는 Basic으로 옮겨지고, Free/Starter 요금제는 삭제됩니다.

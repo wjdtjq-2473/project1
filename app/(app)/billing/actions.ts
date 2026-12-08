@@ -81,7 +81,9 @@ function describe(r: BillingRunResult): string {
         } as Record<string, string>
       )[r.outcome ?? ""] ?? "결제를 처리했습니다.";
     case "expire":
-      return r.outcome === "no_consent" ? "동의가 없어 결제하지 않고 이용을 중지했습니다(보기만 가능)." : "결제가 되지 않아 이용을 중지했습니다(보기만 가능).";
+      if (r.outcome === "no_consent") return "동의가 없어 결제하지 않고 이용을 중지했습니다(보기만 가능).";
+      if (r.outcome === "no_card") return "등록된 카드가 없어 결제하지 않고 이용을 중지했습니다(보기만 가능).";
+      return "결제가 되지 않아 이용을 중지했습니다(보기만 가능).";
     case "end_canceled":
       return "해지가 완료되었습니다(보기만 가능).";
     default:

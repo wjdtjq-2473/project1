@@ -38,12 +38,21 @@ export default async function CardSetupPage({ searchParams }: PageProps<"/setup/
   const configured = isIntegrationConfigured() && isPaymentConfigured();
   const reg = configured ? await startCardRegistration(user.id) : null;
   const trialEnd = addDays(new Date(), TRIAL_DAYS);
+  // 8-3: the trial starts at sign-up; this is the first card during the trial.
+  const trialFirstCard = billing?.status === "trialing" && !billing.card_number_masked;
+  const currentTrialEnd = billing?.trial_ends_at ? new Date(billing.trial_ends_at) : null;
 
   return (
     <div>
-      <h1 className="text-xl font-bold text-navy-900">{firstTime ? "결제 카드 등록" : "결제 카드 변경"}</h1>
-      <p className="mt-1 text-sm text-navy-600">
-        {firstTime ? "카드를 등록하면 바로 30일 무료 체험이 시작됩니다. 오늘은 결제되지 않습니다." : "새 카드를 등록하면 다음 결제부터 새 카드로 결제됩니다. 기존 카드는 삭제됩니다."}
+      <h1 className="text-xl font-bold text-navy-900">{firstTime || trialFirstCard || !billing?.card_number_masked ? "결제 카드 등록" : "결제 카드 변경"}</h1>
+      <p className="mt-1 text-sm text-navy-700">
+        {firstTime
+          ? "카드를 등록하면 바로 30일 무료 체험이 시작됩니다. 오늘은 결제되지 않습니다."
+          : trialFirstCard
+            ? "카드를 등록해도 지금은 결제되지 않습니다. 체험이 끝나는 날, 유료 전환에 동의하신 경우에만 결제됩니다."
+            : billing?.card_number_masked
+              ? "새 카드를 등록하면 다음 결제부터 새 카드로 결제됩니다. 기존 카드는 삭제됩니다."
+              : "카드를 등록한 뒤 '구독 및 결제'에서 다시 시작할 수 있습니다."}
       </p>
 
       {code && (
@@ -65,6 +74,22 @@ export default async function CardSetupPage({ searchParams }: PageProps<"/setup/
             <li>결제 수단: 지금 등록하는 카드 · 매월 같은 날 자동 결제</li>
             <li>
               체험 종료 {NOTICE_DAYS_BEFORE}일 전에 안내 메일을 보내고, <strong>유료 전환 동의</strong>를 받습니다. 동의하지 않으면 결제하지 않으며 &apos;보기만 가능&apos; 상태가 됩니다(데이터 보관).
+            </li>
+            <li>해지: &apos;구독 및 결제&apos; 화면의 &apos;구독 해지&apos; 버튼으로 언제든 해지할 수 있습니다.</li>
+          </ul>
+        </div>
+      )}
+
+      {trialFirstCard && plan && currentTrialEnd && (
+        <div className="mt-5 rounded-xl border border-navy-100 bg-navy-50/60 p-4 text-sm text-navy-800">
+          <p className="font-semibold">결제 안내</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>무료 체험 종료일: {kstDateLabel(currentTrialEnd)}</li>
+            <li>
+              체험 후 금액: {plan.name} 월 {formatKRW(plan.price_krw)} · 매월 같은 날 자동 결제
+            </li>
+            <li>
+              카드 등록 다음에 <strong>유료 전환 동의</strong>를 따로 누르셔야 결제됩니다. 동의하지 않으면 결제하지 않으며 &apos;보기만 가능&apos; 상태가 됩니다(데이터 보관).
             </li>
             <li>해지: &apos;구독 및 결제&apos; 화면의 &apos;구독 해지&apos; 버튼으로 언제든 해지할 수 있습니다.</li>
           </ul>

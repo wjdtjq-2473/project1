@@ -2,7 +2,7 @@
  * Reorder list (pure, no I/O). Builds rows from products + forecasts,
  * filters by status and sorts by urgency.
  */
-import type { InventoryMetrics, InventoryStatus } from "@/lib/inventory/calc";
+import { estimateStockoutLoss, type InventoryMetrics, type InventoryStatus, type StockoutLoss } from "@/lib/inventory/calc";
 import type { Product } from "@/lib/products/types";
 
 export type ReorderFilter = "needed" | "with_caution" | "all";
@@ -18,6 +18,8 @@ export type ReorderRow = {
   forecast: InventoryMetrics;
   /** unit_cost × recommended quantity; null if either is unknown. */
   estimatedCost: number | null;
+  /** Sales a stock-out may cost if ordered today; null without enough sales data. */
+  loss: StockoutLoss | null;
 };
 
 const URGENCY: Record<InventoryStatus, number> = {
@@ -43,6 +45,16 @@ export function estimateCost(unitCost: number | null, qty: number | null): numbe
   return Math.round(unitCost * qty);
 }
 
+export function lossOf(product: Product, forecast: InventoryMetrics): StockoutLoss | null {
+  return estimateStockoutLoss({
+    currentStock: product.current_stock,
+    leadTimeDays: product.lead_time_days,
+    dailyAverage: forecast.dailyAverage,
+    salePrice: product.sale_price,
+    unitCost: product.unit_cost,
+  });
+}
+
 /**
  * Most urgent first: status, then fewer days of cover, then larger
  * recommended quantity, then name (stable, predictable order).
@@ -58,7 +70,7 @@ export function buildReorderRows(
     if (product.status !== "active") continue;
     const forecast = forecasts.get(product.id);
     if (!forecast || !allowed.has(forecast.status)) continue;
-    rows.push({ product, forecast, estimatedCost: estimateCost(product.unit_cost, forecast.recommendedQty) });
+    rows.push({ product, forecast, estimatedCost: estimateCost(product.unit_cost, forecast.recommendedQty), loss: lossOf(product, forecast) });
   }
   const cover = (r: ReorderRow) => r.forecast.daysOfCover ?? Number.POSITIVE_INFINITY;
   return rows.sort(
@@ -76,17 +88,27 @@ export type ReorderTotals = {
   cost: number;
   /** Rows with a recommended quantity but no unit cost (not in `cost`). */
   missingCost: number;
+  /** Sum of lost sales (won) over rows that have a sale price. */
+  lostRevenue: number;
+  /** Rows that would lose sales but have no sale price (not in `lostRevenue`). */
+  missingPrice: number;
 };
 
 export function summarizeReorder(rows: ReorderRow[]): ReorderTotals {
   let units = 0;
   let cost = 0;
   let missingCost = 0;
+  let lostRevenue = 0;
+  let missingPrice = 0;
   for (const r of rows) {
+    if (r.loss && r.loss.lostUnits > 0) {
+      if (r.loss.lostRevenue !== null) lostRevenue += r.loss.lostRevenue;
+      else missingPrice += 1;
+    }
     const qty = r.forecast.recommendedQty ?? 0;
     units += qty;
     if (r.estimatedCost !== null) cost += r.estimatedCost;
     else if (qty > 0) missingCost += 1;
   }
-  return { products: rows.length, units, cost, missingCost };
+  return { products: rows.length, units, cost, missingCost, lostRevenue, missingPrice };
 }

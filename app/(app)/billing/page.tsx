@@ -53,7 +53,7 @@ const PAYMENT_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
 };
 
 const NOTICES: Record<string, string> = {
-  card_changed: "카드를 등록했습니다.",
+  card_changed: "카드를 등록했습니다. 아직 결제되지 않았습니다.",
   consented: "유료 전환에 동의했습니다. 체험이 끝나는 날 아래 금액이 결제됩니다.",
   reactivated: "결제가 완료되어 다시 모든 기능을 쓸 수 있습니다.",
   cancel_scheduled: "해지가 예약되었습니다. 남은 기간은 그대로 쓸 수 있고, 그 뒤로는 결제되지 않습니다.",
@@ -132,6 +132,11 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
                   <span className="text-emerald-700">
                     동의함 · {kstDateLabel(trialEnd)}에 {nextPlan!.name} 월 {formatKRW(nextPlan!.price_krw)} 결제
                   </span>
+                ) : !b.card_number_masked ? (
+                  <span>
+                    카드 미등록 · 계속 쓰시려면 체험이 끝나기 전에 카드를 등록하고 유료 전환에 동의해 주세요. 하지 않으면 결제되지 않고 체험 종료 후 보기만 가능합니다.
+                    {now < addDays(trialEnd, -NOTICE_DAYS_BEFORE) && ` (종료 ${NOTICE_DAYS_BEFORE}일 전에 안내 메일을 보냅니다)`}
+                  </span>
                 ) : (
                   <span>
                     아직 동의하지 않음 · 동의하지 않으면 결제되지 않고 체험 종료 후 보기만 가능합니다.
@@ -176,7 +181,8 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
         </dl>
 
         <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-navy-50 pt-4">
-          {b.status === "trialing" && !b.cancel_at_period_end && !consentValid && nextPlan && (
+          {b.status === "trialing" && !b.cancel_at_period_end && !b.card_number_masked && <ButtonLink href="/setup/card">카드 등록 (결제되지 않습니다)</ButtonLink>}
+          {b.status === "trialing" && !b.cancel_at_period_end && !consentValid && nextPlan && b.card_number_masked && (
             <ActionButton action={consentAction} pendingText="처리 중…" variant="primary">
               유료 전환에 동의 ({nextPlan.name} 월 {formatKRW(nextPlan.price_krw)})
             </ActionButton>
@@ -187,9 +193,11 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
             </ActionButton>
           )}
           {readOnly && !b.card_number_masked && <ButtonLink href="/setup/card">카드 등록하고 다시 시작</ButtonLink>}
-          <ButtonLink href="/setup/card" variant="secondary">
-            {b.card_number_masked ? "카드 변경" : "카드 등록"}
-          </ButtonLink>
+          {(b.card_number_masked || (b.status !== "trialing" && !readOnly)) && (
+            <ButtonLink href="/setup/card" variant="secondary">
+              {b.card_number_masked ? "카드 변경" : "카드 등록"}
+            </ButtonLink>
+          )}
           {b.cancel_at_period_end && (b.status === "trialing" || b.status === "active") && (
             <ActionButton action={resumeAction} pendingText="처리 중…">
               해지 예약 취소
@@ -267,7 +275,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
       ) : (
         <div className="mb-8 max-w-3xl overflow-x-auto rounded-xl border border-navy-100 bg-white">
           <table className="w-full text-sm">
-            <thead className="bg-navy-50 text-left text-navy-600">
+            <thead className="bg-navy-50 text-left text-navy-700">
               <tr>
                 <th className="px-4 py-2 font-medium">시도 시각</th>
                 <th className="px-4 py-2 font-medium">요금제</th>
@@ -289,7 +297,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
                       {p.error_code && <span className="text-xs text-navy-500">{p.error_code}</span>}
                     </span>
                   </td>
-                  <td className="px-4 py-2 text-xs text-navy-600">
+                  <td className="px-4 py-2 text-xs text-navy-700">
                     {p.period_start && p.period_end ? `${kstDateLabel(new Date(p.period_start))} ~ ${kstDateLabel(new Date(p.period_end))}` : "-"}
                   </td>
                 </tr>

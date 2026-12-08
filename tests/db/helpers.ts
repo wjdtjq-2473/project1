@@ -36,18 +36,14 @@ export async function resetDatabase(): Promise<string> {
 }
 
 /**
- * Creates a user the way sign-up does. By default the user has also
- * registered a card (status "trialing", PHASE 8-2); pass `{ card: false }`
- * to keep the sign-up state ("incomplete").
+ * Creates a user the way sign-up does. Since PHASE 8-3 sign-up itself starts
+ * the 30-day trial without a card (handle_new_user), so nothing more is needed.
  */
-export async function createUser(db: Client, email: string, businessName?: string, opts: { card?: boolean } = {}) {
+export async function createUser(db: Client, email: string, businessName?: string) {
   const { rows } = await db.query<{ id: string }>(
     `insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`,
     [email, JSON.stringify(businessName ? { business_name: businessName } : {})],
   );
-  if (opts.card !== false) {
-    await db.query(`update public.subscriptions set status = 'trialing', trial_ends_at = now() + interval '30 days' where user_id = $1`, [rows[0].id]);
-  }
   return rows[0].id;
 }
 

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { writeBlockedMessage } from "@/lib/billing/access";
 import { type FormState, toFieldErrors } from "@/lib/auth/validation";
-import { isIntegrationConfigured } from "@/lib/env.server";
+import { getCoupangMode, isIntegrationConfigured } from "@/lib/env.server";
 import { runAutoSyncForUser } from "@/lib/integrations/auto-sync";
 import { disconnect, retestConnection, saveAndTestConnection, syncOrders, syncProducts } from "@/lib/integrations/service";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -55,8 +55,37 @@ export async function connectAction(_prev: FormState, formData: FormData): Promi
   if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
 
   const state = await guarded("connect", async () => toState(await saveAndTestConnection(user.id, parsed.data)));
+  if (state.status !== "success") {
+    revalidateIntegrationViews();
+    return { ...state, values };
+  }
+
+  // Onboarding: bring in the options and the last 30 days of orders right
+  // away. A failure here does not undo the connection; the buttons below
+  // (or auto sync) can run them again.
+  const products = await guarded("sync after connect", async () => toState(await syncProducts(user.id, "manual")));
+  const orders =
+    products.status === "success" ? await guarded("order sync after connect", async () => toState(await syncOrders(user.id, "manual"))) : null;
   revalidateIntegrationViews();
-  return { ...state, values };
+  revalidatePath("/orders");
+  revalidatePath("/inventory");
+  revalidatePath("/products", "layout");
+
+  if (products.status === "success" && orders?.status === "success") {
+    const { count } = await (await createClient())
+      .from("coupang_items")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("data_source", getCoupangMode())
+      .is("product_id", null);
+    if ((count ?? 0) > 0) redirect("/integrations/bulk?notice=connected");
+    return { status: "success", message: `${state.message} 상품과 최근 30일 주문도 불러왔습니다.`, values };
+  }
+  return {
+    status: "success",
+    message: `${state.message} 다만 상품·주문을 바로 불러오지 못했습니다. 아래 '1. 상품 불러오기', '2. 주문 불러오기'를 눌러 주세요.`,
+    values,
+  };
 }
 
 export async function testConnectionAction(): Promise<FormState> {

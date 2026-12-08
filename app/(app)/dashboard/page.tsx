@@ -10,12 +10,16 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
 import { getMyPlan, getMyProfile } from "@/lib/data/account";
+import { OnboardingChecklist, type OnboardingStep } from "@/components/dashboard/onboarding-checklist";
+import { RiskCard } from "@/components/dashboard/risk-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { ForecastBadge } from "@/components/inventory/forecast-badge";
 import { KeyExpiryAlert } from "@/components/integrations/key-expiry";
 import { getForecasts } from "@/lib/data/inventory";
-import { getMyIntegration } from "@/lib/data/integrations";
-import { getDailySales } from "@/lib/data/orders";
+import { countCoupangItems, getMyIntegration } from "@/lib/data/integrations";
+import { getDailySales, getSalesHistoryStart } from "@/lib/data/orders";
+import { getCoupangMode } from "@/lib/env.server";
+import { lossOf } from "@/lib/reorder/build";
 import { getDashboardSummary, listStockMovements } from "@/lib/data/products";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { INTEGRATION_STATUS } from "@/lib/integrations/types";
@@ -44,7 +48,7 @@ function Pending({ children }: { children: ReactNode }) {
 
 export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const user = await requireUser("/dashboard");
-  const [profile, plan, summary, movements, integration, dailySales, sp] = await Promise.all([
+  const [profile, plan, summary, movements, integration, dailySales, sp, itemCounts, historyStart] = await Promise.all([
     getMyProfile(user.id),
     getMyPlan(user.id),
     getDashboardSummary(user.id),
@@ -52,6 +56,8 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
     getMyIntegration(user.id),
     getDailySales(30),
     props.searchParams.then(firstValues),
+    countCoupangItems(user.id, getCoupangMode()),
+    getSalesHistoryStart(user.id),
   ]);
   const forecasts = await getForecasts(user.id, summary.activeProducts);
   const hasSalesData = [...forecasts.values()].some((f) => f.sales30d !== null);
@@ -62,11 +68,43 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const hasAnySales = dailySales.some((d) => d.units > 0);
   const coupangStatus = INTEGRATION_STATUS[integration?.status ?? "disconnected"];
 
+  // Money at stake: what may not be sold before a new order arrives.
+  let lostRevenue = 0;
+  let missingPrice = 0;
+  for (const { product, forecast } of needsOrder) {
+    const loss = lossOf(product, forecast);
+    if (!loss || loss.lostUnits === 0) continue;
+    if (loss.lostRevenue !== null) lostRevenue += loss.lostRevenue;
+    else missingPrice += 1;
+  }
+
+  const connectedOnce = Boolean(integration && integration.status !== "disconnected");
+  const imported = itemCounts.total > 0 && historyStart !== null;
+  const linkedSome = itemCounts.total > itemCounts.unlinked;
+  const steps: OnboardingStep[] = [
+    { key: "connect", title: "쿠팡 연결", detail: "쿠팡 WING의 API 키를 넣어요.", href: "/integrations", cta: "연결하러 가기", done: connectedOnce },
+    { key: "import", title: "상품·주문 불러오기", detail: "연결하면 자동으로 불러와요.", href: "/integrations", cta: "불러오기", done: imported },
+    { key: "create", title: "상품 만들기", detail: "옵션마다 지금 재고만 적어요.", href: "/integrations/bulk", cta: "한 번에 만들기", done: linkedSome },
+    { key: "result", title: "품절 위험 보기", detail: "무엇을 얼마나 주문할지 알려 드려요.", href: "/reorder", cta: "발주 추천 보기", done: connectedOnce && imported && linkedSome },
+  ];
+  const showChecklist = steps.some((x) => !x.done);
+
   return (
     <div className="space-y-6">
       {sp.notice === "password-updated" && <Alert tone="success">비밀번호가 변경되었습니다.</Alert>}
+      {sp.notice === "welcome" && (
+        <Alert tone="success">
+          가입을 환영합니다! 오늘부터 30일 동안 무료로 모든 기능을 쓸 수 있어요. 카드는 지금 등록하지 않아도 됩니다. 체험이 끝나기 7일 전에 알려 드리고, 그때 카드를 등록하고 동의하셔야만 결제됩니다.
+        </Alert>
+      )}
       {sp.notice === "trial_started" && (
         <Alert tone="success">카드를 등록했습니다. 오늘부터 30일 무료 체험이 시작됩니다. 체험 종료 7일 전에 안내해 드리며, 동의하지 않으면 결제되지 않습니다.</Alert>
+      )}
+      {sp.notice === "bulk_created" && /^\d{1,3}$/.test(sp.made ?? "") && (
+        <Alert tone="success">
+          상품 {sp.made}개를 만들고 쿠팡 옵션과 연결했습니다.
+          {/^[1-9]\d{0,2}$/.test(sp.skipped ?? "") && ` (${sp.skipped}개는 이미 연결되었거나 같은 SKU가 있어 건너뛰었습니다.)`}
+        </Alert>
       )}
       {integration && integration.status !== "disconnected" && (
         <KeyExpiryAlert expiresAt={integration.key_expires_at} estimated={integration.key_expiry_estimated} />
@@ -80,6 +118,9 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
         </div>
         <ButtonLink href="/products/new" variant="secondary">상품 추가</ButtonLink>
       </div>
+
+      {showChecklist && <OnboardingChecklist steps={steps} />}
+      {summary.productCount > 0 && <RiskCard hasSalesData={hasSalesData} atRisk={needsOrder.length} lostRevenue={lostRevenue} missingPrice={missingPrice} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="전체 상품" value={`${formatNumber(summary.productCount)}개`} icon={<Package className="h-4 w-4" />} hint={`판매중 ${formatNumber(summary.activeCount)}개`} />

@@ -7,7 +7,7 @@ import { CSV_BOM, csvCell, toCsv } from "./csv";
 function product(id: string, over: Partial<Product> = {}): Product {
   return {
     id, name: `상품${id}`, sku: `SKU-${id}`, option_name: null, current_stock: 10, safety_stock: 2,
-    lead_time_days: 7, unit_cost: 1000, status: "active", stock_state: "ok",
+    lead_time_days: 7, unit_cost: 1000, sale_price: null, status: "active", stock_state: "ok",
     tracking_started_at: "2026-01-01T00:00:00Z", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
     ...over,
   };
@@ -39,7 +39,15 @@ describe("buildReorderRows", () => {
     const rows = buildReorderRows(products, forecasts, "needed");
     expect(rows[0].estimatedCost).toBe(10_000);
     expect(rows[1].estimatedCost).toBeNull();
-    expect(summarizeReorder(rows)).toEqual({ products: 3, units: 19, cost: 15_000, missingCost: 1 });
+    expect(summarizeReorder(rows)).toEqual({ products: 3, units: 19, cost: 15_000, missingCost: 1, lostRevenue: 0, missingPrice: 0 });
+  });
+  it("adds the stock-out loss per row and in the totals", () => {
+    const low = [product("x", { current_stock: 2, sale_price: 5000 }), product("y", { current_stock: 0 })];
+    const f = new Map([["x", fc("stockout", 14, 2)], ["y", fc("stockout", 16, 0)]]);
+    const rows = buildReorderRows(low, f, "needed");
+    // 1/day × 7 days: x lacks 5 → 25,000원; y lacks 7 but has no sale price
+    expect(rows.find((r) => r.product.id === "x")?.loss).toEqual({ gapDays: 5, lostUnits: 5, lostRevenue: 25_000, lostProfit: 20_000 });
+    expect(summarizeReorder(rows)).toMatchObject({ lostRevenue: 25_000, missingPrice: 1 });
   });
   it("parses filters safely", () => {
     expect(parseReorderFilter("all")).toBe("all");

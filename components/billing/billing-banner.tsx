@@ -31,6 +31,13 @@ export function BillingBanner({ billing, now = new Date() }: { billing: MyBillin
     if (b.cancel_at_period_end) {
       return <Banner tone="muted" icon={Clock}>해지 예약됨 · 무료 체험이 끝나는 {kstDateLabel(end)}까지 쓸 수 있고, 결제되지 않습니다.</Banner>;
     }
+    if (!b.card_number_masked && now >= addDays(end, -NOTICE_DAYS_BEFORE)) {
+      return (
+        <Banner tone="warn" icon={Clock}>
+          무료 체험이 <strong>{left}일</strong> 남았습니다({kstDateLabel(end)} 종료). 계속 쓰시려면 <strong>카드를 등록하고 유료 전환에 동의</strong>해 주세요. 하지 않으면 결제되지 않고 보기만 가능해집니다.
+        </Banner>
+      );
+    }
     if (!b.consented_at && now >= addDays(end, -NOTICE_DAYS_BEFORE)) {
       return (
         <Banner tone="warn" icon={Clock}>

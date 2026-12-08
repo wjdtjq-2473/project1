@@ -26,3 +26,24 @@ body {
   font-family: var(--font-sans);
   word-break: keep-all;
 }
+
+/* User guide (/guide): print-friendly */
+@media print {
+  .guide-noprint {
+    display: none !important;
+  }
+  .guide-page {
+    font-size: 12pt;
+  }
+  .guide-chapter {
+    break-before: page;
+  }
+  .guide-shot,
+  .guide-toc {
+    break-inside: avoid;
+  }
+  .guide-page a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 9pt;
+  }
+}

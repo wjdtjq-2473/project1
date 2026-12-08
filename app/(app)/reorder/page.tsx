@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardCheck, Download } from "lucide-react";
 import { ForecastBadge } from "@/components/inventory/forecast-badge";
+import { LossCell } from "@/components/inventory/loss-cell";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -51,7 +52,7 @@ export default async function ReorderPage(props: PageProps<"/reorder">) {
         </Alert>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-navy-100 bg-white p-4">
           <p className="text-sm text-navy-500">대상 상품</p>
           <p className="mt-1 text-2xl font-bold tabular-nums">{formatNumber(totals.products)}개</p>
@@ -66,6 +67,14 @@ export default async function ReorderPage(props: PageProps<"/reorder">) {
           {totals.missingCost > 0 && (
             <p className="mt-1 text-xs text-navy-500">매입 단가가 없는 상품 {formatNumber(totals.missingCost)}개는 금액에서 빠졌습니다.</p>
           )}
+        </div>
+        <div className="rounded-xl border border-red-200 bg-red-50/60 p-4" data-loss-total>
+          <p className="text-sm text-red-800">품절로 놓칠 수 있는 매출</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-red-700">약 {formatKRW(totals.lostRevenue)}</p>
+          <p className="mt-1 text-xs text-red-800/80">
+            지금 발주해도 도착 전까지 못 파는 양 기준
+            {totals.missingPrice > 0 && ` · 판매가가 없는 상품 ${formatNumber(totals.missingPrice)}개는 빠졌습니다`}
+          </p>
         </div>
       </div>
 
@@ -104,10 +113,11 @@ export default async function ReorderPage(props: PageProps<"/reorder">) {
                   <th scope="col" className="px-3 py-3 text-right">리드타임</th>
                   <th scope="col" className="px-3 py-3 text-right">추천 발주량</th>
                   <th scope="col" className="px-3 py-3 text-right">예상 금액</th>
+                  <th scope="col" className="px-3 py-3 text-right">놓칠 수 있는 매출</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-navy-100">
-                {rows.map(({ product: p, forecast: f, estimatedCost }) => (
+                {rows.map(({ product: p, forecast: f, estimatedCost, loss }) => (
                   <tr key={p.id} data-product-id={p.id}>
                     <td className="px-3 py-3">
                       <Link href={`/products/${p.id}`} className="font-semibold text-navy-900 hover:text-brand-600 hover:underline">
@@ -127,6 +137,9 @@ export default async function ReorderPage(props: PageProps<"/reorder">) {
                     <td className="px-3 py-3 text-right tabular-nums text-navy-700">{formatNumber(p.lead_time_days)}일</td>
                     <td className="px-3 py-3 text-right font-semibold tabular-nums">{fmtUnits(f.recommendedQty)}</td>
                     <td className="px-3 py-3 text-right tabular-nums text-navy-700">{formatKRW(estimatedCost)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">
+                      <LossCell loss={loss} productId={p.id} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -148,6 +161,9 @@ export default async function ReorderPage(props: PageProps<"/reorder">) {
             추천 발주량 = 하루 평균 × (리드타임 + {REVIEW_PERIOD_DAYS}일) + 안전 재고 − 현재 재고 (0보다 작으면 0)
           </li>
           <li>예상 금액 = 매입 단가 × 추천 발주량 (매입 단가를 입력한 상품만)</li>
+          <li>
+            놓칠 수 있는 매출 = (하루 평균 × 리드타임 − 현재 재고)개 × 판매가. 오늘 발주해도 물건이 도착하기 전까지 재고가 모자라 못 파는 양입니다(판매가를 입력한 상품만, 대략적인 값).
+          </li>
           <li>
             상태: 현재 재고가 안전 재고 이하이면 &lsquo;재고 부족&rsquo;, 재발주 기준 이하이면 &lsquo;발주 필요&rsquo;, 남은 일수가 리드타임 +{" "}
             {REVIEW_PERIOD_DAYS}일 이하이면 &lsquo;주의&rsquo;입니다. 판매 기록이 {MIN_HISTORY_DAYS}일 미만이거나 최근 판매가 없으면

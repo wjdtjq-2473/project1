@@ -35,10 +35,13 @@ run("database: subscription billing (PHASE 8-2)", () => {
     await db.query(`update public.subscriptions set billing_key_encrypted = 'v1.secret', customer_key = 'ck_' || replace(user_id::text, '-', '')`);
   });
 
-  it("new sign-ups start without a card (incomplete)", async () => {
-    const carol = await createUser(db, "carol@example.com", undefined, { card: false });
-    const r = await db.query(`select status, trial_ends_at from public.subscriptions where user_id = $1`, [carol]);
-    expect(r.rows[0]).toEqual({ status: "incomplete", trial_ends_at: null });
+  it("new sign-ups start the 30-day trial without a card (8-3)", async () => {
+    const carol = await createUser(db, "carol@example.com");
+    const r = await db.query(
+      `select status, billing_key_encrypted, round(extract(epoch from trial_ends_at - now()) / 86400) as days from public.subscriptions where user_id = $1`,
+      [carol],
+    );
+    expect(r.rows[0]).toEqual({ status: "trialing", billing_key_encrypted: null, days: "30" });
   });
 
   it("users cannot read the billing key or customer key, but can read their status", async () => {

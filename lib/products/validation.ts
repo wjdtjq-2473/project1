@@ -25,6 +25,15 @@ const text = (label: string, max: number) =>
 
 export const MAX_STOCK = 10_000_000;
 
+/** Optional won amount ("" = not entered). Commas are allowed. */
+export const moneyField = (label: string) =>
+  z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").trim())
+    .refine((v) => v === "" || /^\d{1,10}(\.\d{1,2})?$/.test(v.replace(/,/g, "")), `${label}는 0 이상의 숫자로 입력해 주세요 (소수점 2자리까지).`)
+    .transform((v) => (v === "" ? null : Number(v.replace(/,/g, ""))));
+
 const productBase = z.object({
   name: text("상품명", 200).pipe(z.string().min(1, "상품명을 입력해 주세요.")),
   sku: text("SKU", 100)
@@ -33,11 +42,8 @@ const productBase = z.object({
   optionName: text("옵션명", 200),
   safetyStock: intField("안전 재고", 0, 1_000_000),
   leadTimeDays: intField("리드타임", 0, 365),
-  unitCost: z
-    .string()
-    .trim()
-    .refine((v) => v === "" || /^\d{1,10}(\.\d{1,2})?$/.test(v.replace(/,/g, "")), "매입 단가는 0 이상의 숫자로 입력해 주세요 (소수점 2자리까지).")
-    .transform((v) => (v === "" ? null : Number(v.replace(/,/g, "")))),
+  unitCost: moneyField("매입 단가"),
+  salePrice: moneyField("판매가"),
   status: z.enum(["active", "inactive"], { error: "상품 상태를 선택해 주세요." }),
 });
 

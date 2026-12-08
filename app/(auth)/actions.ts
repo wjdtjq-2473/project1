@@ -63,7 +63,7 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   }
 
   // E-mail confirmation disabled in Supabase -> already signed in.
-  if (signedIn) redirect("/dashboard");
+  if (signedIn) redirect("/dashboard?notice=welcome");
 
   // Same message whether or not the address already existed (no account enumeration).
   return {

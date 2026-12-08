@@ -49,6 +49,7 @@ export default async function ProductDetailPage(props: PageProps<"/products/[id]
     ["판매 상태", <ProductStatusBadge key="st" status={product.status} />],
     ["안전 재고", `${formatNumber(product.safety_stock)}개`],
     ["리드타임", `${product.lead_time_days}일`],
+    ["판매가", formatKRW(product.sale_price)],
     ["매입 단가", formatKRW(product.unit_cost)],
     ["등록일", formatDateTime(product.created_at)],
   ];

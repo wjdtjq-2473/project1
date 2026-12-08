@@ -7,6 +7,18 @@ const { Client } = require("pg");
 const assert = require("node:assert/strict");
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+
+/** PHASE 8-3: a successful connect now syncs and may jump to /integrations/bulk. */
+async function afterConnect(p) {
+  for (let i = 0; i < 120; i++) {
+    if (p.url().includes("/integrations/bulk")) break;
+    if ((await p.locator("text=쿠팡 연결에 성공했습니다.").count().catch(() => 0)) > 0) break;
+    await p.waitForTimeout(500);
+  }
+  if (p.url().includes("/integrations/bulk")) await p.goto(`${BASE}/integrations`);
+  await p.waitForSelector("main >> text=연결 성공");
+}
+
 const DB_URL = process.env.E2E_DB_URL ?? "postgres://postgres@127.0.0.1:54329/sp_e2e";
 const LIVE_OFF = process.argv.includes("--live-off");
 const SHOTS = process.argv.slice(2).find((a) => !a.startsWith("--"));
@@ -23,9 +35,6 @@ async function signup(page, email) {
   await page.fill("input[name=passwordConfirm]", "abcd1234");
   await page.check("input[name=agreeTerms]");
   await page.click("button[type=submit]");
-  // PHASE 8-2: sign-up continues on the card page (mock test card, no charge).
-  await page.waitForURL(`${BASE}/setup/card`);
-  await page.click("button[type=submit]:has-text('무료 체험 시작')");
   await page.waitForURL(/\/dashboard/);
 }
 
@@ -70,7 +79,7 @@ const kstDate = (offsetDays) => new Date(Date.now() + 9 * 3_600_000 + offsetDays
     // Key expiry entered by the user.
     const expires = kstDate(100);
     await connect(a, { expires });
-    await a.waitForSelector("text=쿠팡 연결에 성공했습니다.");
+    await afterConnect(a);
     await a.waitForSelector(`text=${expires} · 100일 남음`);
     ok(`key expiry entered (${expires}) is shown with days left`);
 
@@ -137,7 +146,7 @@ const kstDate = (offsetDays) => new Date(Date.now() + 9 * 3_600_000 + offsetDays
 
     // New keys without a date → estimated 180 days.
     await connect(a);
-    await a.waitForSelector("text=쿠팡 연결에 성공했습니다.");
+    await afterConnect(a);
     const { rows: [k] } = await db.query(`select key_expires_at::text as d, key_expiry_estimated as est from public.integrations where user_id = $1`, [userId]);
     assert.deepEqual(k, { d: kstDate(180), est: true });
     ok("new keys without a date: expiry estimated as today + 180 days");

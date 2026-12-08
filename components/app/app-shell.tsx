@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
+  BookOpen,
   Boxes,
   ClipboardList,
   CreditCard,
@@ -29,6 +30,7 @@ const NAV: NavItem[] = [
   { href: "/integrations", label: "쿠팡 연동", icon: PlugZap },
   { href: "/settings", label: "설정", icon: Settings },
   { href: "/billing", label: "구독 및 결제", icon: CreditCard },
+  { href: "/guide", label: "사용 가이드", icon: BookOpen },
 ];
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {

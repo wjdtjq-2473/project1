@@ -9,6 +9,8 @@ export type Product = {
   safety_stock: number;
   lead_time_days: number;
   unit_cost: number | null;
+  /** Selling price typed in by the seller (only used for the loss estimate). */
+  sale_price: number | null;
   status: "active" | "inactive";
   stock_state: StockState;
   tracking_started_at: string;
@@ -43,4 +45,4 @@ export const MOVEMENT_REASON_LABELS: Record<StockMovement["reason"], string> = {
 };
 
 export const PRODUCT_COLUMNS =
-  "id, name, sku, option_name, current_stock, safety_stock, lead_time_days, unit_cost, status, stock_state, tracking_started_at, created_at, updated_at";
+  "id, name, sku, option_name, current_stock, safety_stock, lead_time_days, unit_cost, sale_price, status, stock_state, tracking_started_at, created_at, updated_at";

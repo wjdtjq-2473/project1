@@ -8,6 +8,18 @@ const { Client } = require("pg");
 const assert = require("node:assert/strict");
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+
+/** PHASE 8-3: a successful connect now syncs and may jump to /integrations/bulk. */
+async function afterConnect(p) {
+  for (let i = 0; i < 120; i++) {
+    if (p.url().includes("/integrations/bulk")) break;
+    if ((await p.locator("text=쿠팡 연결에 성공했습니다.").count().catch(() => 0)) > 0) break;
+    await p.waitForTimeout(500);
+  }
+  if (p.url().includes("/integrations/bulk")) await p.goto(`${BASE}/integrations`);
+  await p.waitForSelector("main >> text=연결 성공");
+}
+
 const DB_URL = process.env.E2E_DB_URL ?? "postgres://postgres@127.0.0.1:54329/sp_e2e";
 const CRON_SECRET = process.env.CRON_SECRET;
 const SHOTS = process.argv[2];
@@ -24,9 +36,6 @@ async function signup(page, email, business) {
   await page.fill("input[name=passwordConfirm]", "abcd1234");
   await page.check("input[name=agreeTerms]");
   await page.click("button[type=submit]");
-  // PHASE 8-2: sign-up continues on the card page (mock test card, no charge).
-  await page.waitForURL(`${BASE}/setup/card`);
-  await page.click("button[type=submit]:has-text('무료 체험 시작')");
   await page.waitForURL(/\/dashboard/);
 }
 
@@ -93,7 +102,7 @@ async function actScoped(page, buttonText, expected) {
   await a.fill("input[name=accessKey]", "ak");
   await a.fill("input[name=secretKey]", "sk");
   await a.click("main form:has(input[name=vendorId]) button[type=submit]");
-  await a.waitForSelector("text=쿠팡 연결에 성공했습니다.");
+  await afterConnect(a);
   await act(a, "1. 상품 불러오기", "쿠팡 옵션 6개를 불러왔습니다.");
   await a.goto(`${BASE}/integrations?link=unlinked`);
   await a.click("main tr:has-text('MOCK-VI-1001') >> text=연결하기");

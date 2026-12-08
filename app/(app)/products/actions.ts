@@ -59,6 +59,7 @@ export async function createProductAction(_prev: FormState, formData: FormData):
       safety_stock: d.safetyStock,
       lead_time_days: d.leadTimeDays,
       unit_cost: d.unitCost,
+      sale_price: d.salePrice,
       status: d.status,
     })
     .select("id")
@@ -130,6 +131,7 @@ export async function updateProductAction(
         safety_stock: d.safetyStock,
         lead_time_days: d.leadTimeDays,
         unit_cost: d.unitCost,
+        sale_price: d.salePrice,
         status: d.status,
       },
       { count: "exact" },

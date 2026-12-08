@@ -28,12 +28,12 @@ run("database: RLS, constraints and stock ledger", () => {
     );
 
   // ---------------------------------------------------------------- signup
-  it("creates a profile and a Basic subscription waiting for a card (incomplete) on signup", async () => {
+  it("creates a profile and a Basic subscription in the free trial (no card) on signup", async () => {
     const p = await db.query(`select business_name from public.profiles where user_id = $1`, [alice]);
     expect(p.rows[0].business_name).toBe("앨리스상점");
-    const fresh = await createUser(db, "fresh-signup@example.com", undefined, { card: false });
+    const fresh = await createUser(db, "fresh-signup@example.com");
     const s = await db.query(`select plan_id, status from public.subscriptions where user_id = $1`, [fresh]);
-    expect(s.rows[0]).toEqual({ plan_id: "basic", status: "incomplete" });
+    expect(s.rows[0]).toEqual({ plan_id: "basic", status: "trialing" });
   });
 
   // ---------------------------------------------------------------- isolation
@@ -75,6 +75,18 @@ run("database: RLS, constraints and stock ledger", () => {
       db.query(`delete from public.products where user_id = $1`, [bob]),
     );
     expect(del.rowCount).toBe(0);
+  });
+
+  it("owners can set a sale price (8-3); negative prices are refused", async () => {
+    const r = await as(db, "authenticated", alice, () =>
+      db.query(`insert into public.products (user_id, name, sku, sale_price, unit_cost) values ($1, '판매가', 'SP-1', 15000, 9000) returning sale_price`, [alice]),
+    );
+    expect(r.rows[0].sale_price).toBe("15000.00");
+    const u = await as(db, "authenticated", alice, () => db.query(`update public.products set sale_price = 12000.5 where user_id = $1 and sku = 'A-1'`, [alice]));
+    expect(u.rowCount).toBe(1);
+    await expect(
+      as(db, "authenticated", alice, () => db.query(`insert into public.products (user_id, name, sku, sale_price) values ($1, '음수', 'SP-2', -1)`, [alice])),
+    ).rejects.toThrow(/check constraint/);
   });
 
   // ---------------------------------------------------------------- constraints

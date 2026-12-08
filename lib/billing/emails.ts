@@ -28,7 +28,7 @@ function render(title: string, lines: string[], link: { url: string; label: stri
 }
 
 export function buildTrialNoticeEmail(
-  p: { trialEndsAt: Date; planName: string; amount: number; cardLabel: string | null; testMode: boolean },
+  p: { trialEndsAt: Date; planName: string; amount: number; hasCard: boolean; cardLabel: string | null; testMode: boolean },
   siteUrl: string,
 ): Mail {
   const date = kstDateLabel(p.trialEndsAt);
@@ -36,14 +36,16 @@ export function buildTrialNoticeEmail(
     "무료 체험 종료 안내 및 유료 전환 동의 요청",
     [
       `무료 체험이 ${date}에 끝납니다.`,
-      `계속 이용하시려면 유료 전환에 동의해 주세요. 동의하지 않으면 결제하지 않으며, 체험이 끝난 뒤에는 '보기만 가능' 상태가 됩니다(데이터는 보관됩니다).`,
+      p.hasCard
+        ? `계속 이용하시려면 유료 전환에 동의해 주세요. 동의하지 않으면 결제하지 않으며, 체험이 끝난 뒤에는 '보기만 가능' 상태가 됩니다(데이터는 보관됩니다).`
+        : `계속 이용하시려면 카드를 등록하고 유료 전환에 동의해 주세요. 하지 않으면 결제하지 않으며, 체험이 끝난 뒤에는 '보기만 가능' 상태가 됩니다(데이터는 보관됩니다).`,
       "",
       `· 전환 일시: ${date}`,
       `· 금액: 체험 기간 0원 → ${p.planName} 월 ${won(p.amount)} (매월 같은 날 결제)`,
-      `· 결제 수단: 등록하신 카드${p.cardLabel ? ` (${p.cardLabel})` : ""}`,
+      p.hasCard ? `· 결제 수단: 등록하신 카드${p.cardLabel ? ` (${p.cardLabel})` : ""}` : "· 결제 수단: 아직 등록된 카드가 없습니다. '구독 및 결제' 화면에서 등록해 주세요.",
       `· 해지 방법: '구독 및 결제' 화면의 '구독 해지' 버튼 한 번으로 언제든 해지할 수 있습니다. 해지하면 다음 결제가 일어나지 않습니다.`,
     ],
-    { url: `${siteUrl}/billing`, label: "유료 전환 동의하기" },
+    { url: `${siteUrl}/billing`, label: p.hasCard ? "유료 전환 동의하기" : "카드 등록하고 동의하기" },
     p.testMode,
   );
 }
@@ -84,7 +86,7 @@ export function buildExpiredEmail(p: { reason: "no_consent" | "payment_failed" |
   const why = {
     no_consent: "무료 체험이 끝났고 유료 전환 동의가 없어 결제하지 않았습니다.",
     payment_failed: "7일 동안 결제에 성공하지 못했습니다.",
-    no_card: "등록된 카드가 없어 결제할 수 없었습니다.",
+    no_card: "체험이 끝났지만 등록된 카드가 없어 결제하지 않았습니다.",
     canceled: "구독 해지가 완료되었습니다.",
   }[p.reason];
   return render(

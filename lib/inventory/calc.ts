@@ -86,3 +86,45 @@ export function computeInventoryMetrics(input: InventoryInput): InventoryMetrics
 export function historyDaysSince(since: Date, now: Date = new Date()): number {
   return Math.max(0, Math.floor((now.getTime() - since.getTime()) / 86_400_000));
 }
+
+export type StockoutLoss = {
+  /** Days without stock if an order is placed today (arrives after the lead time). */
+  gapDays: number;
+  /** Units that could not be sold in those days (rounded). */
+  lostUnits: number;
+  /** lostUnits × sale price; null when no sale price was entered. */
+  lostRevenue: number | null;
+  /** lostUnits × (sale price − unit cost); null unless both prices are entered. */
+  lostProfit: number | null;
+};
+
+/**
+ * Rough money a stock-out may cost if the seller orders today:
+ *
+ *   needed during the lead time = daily average × lead time
+ *   lost units                  = max(0, needed − current stock)
+ *   lost revenue                = lost units × sale price
+ *   lost profit                 = lost units × max(0, sale price − unit cost)
+ *
+ * Returns null when there is no trustworthy daily average (not enough sales
+ * data): no guess is shown then. Safety stock is ignored on purpose — it is
+ * a buffer, not a sale.
+ */
+export function estimateStockoutLoss(input: {
+  currentStock: number;
+  leadTimeDays: number;
+  dailyAverage: number | null;
+  salePrice: number | null;
+  unitCost: number | null;
+}): StockoutLoss | null {
+  const daily = input.dailyAverage;
+  if (daily === null || !Number.isFinite(daily) || daily <= 0) return null;
+  const leadTime = Math.max(0, Math.trunc(input.leadTimeDays));
+  const onHand = Math.max(0, Math.trunc(input.currentStock));
+  const lostUnits = Math.max(0, Math.round(daily * leadTime - onHand));
+  const gapDays = lostUnits === 0 ? 0 : Math.min(leadTime, Math.ceil(lostUnits / daily));
+  const price = input.salePrice !== null && input.salePrice > 0 ? input.salePrice : null;
+  const lostRevenue = price === null ? null : Math.round(lostUnits * price);
+  const lostProfit = price === null || input.unitCost === null ? null : Math.round(lostUnits * Math.max(0, price - input.unitCost));
+  return { gapDays, lostUnits, lostRevenue, lostProfit };
+}

@@ -69,11 +69,20 @@ export function ProductForm({
           ]}
         />
         <Field
+          label="판매가 (원, 선택)"
+          name="salePrice"
+          inputMode="decimal"
+          defaultValue={val("salePrice", product?.sale_price)}
+          error={e.salePrice}
+          hint="입력하면 품절로 놓칠 수 있는 금액을 보여 드려요"
+        />
+        <Field
           label="매입 단가 (원, 선택)"
           name="unitCost"
           inputMode="decimal"
           defaultValue={val("unitCost", product?.unit_cost)}
           error={e.unitCost}
+          hint="입력하면 놓칠 수 있는 이익도 계산해요"
         />
       </fieldset>
 

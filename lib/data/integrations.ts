@@ -83,3 +83,22 @@ export async function listRecentSyncLogs(userId: string, limit = 5): Promise<Syn
   if (error) throw new Error("SYNC_LOGS_LOAD_FAILED");
   return (data ?? []) as SyncLog[];
 }
+
+/** Unlinked options for the bulk-create screen (oldest names first, capped). */
+export async function listUnlinkedCoupangItems(userId: string, dataSource: "mock" | "live", limit: number) {
+  const supabase = await createClient();
+  const { data, error, count } = await supabase
+    .from("coupang_items")
+    .select("id, vendor_item_id, item_name, option_name", { count: "exact" })
+    .eq("user_id", userId)
+    .eq("data_source", dataSource)
+    .is("product_id", null)
+    .order("item_name", { ascending: true })
+    .order("vendor_item_id", { ascending: true })
+    .limit(limit);
+  if (error) throw new Error("COUPANG_ITEMS_LOAD_FAILED");
+  return {
+    items: (data ?? []).map((r) => ({ id: r.id as string, vendor_item_id: String(r.vendor_item_id), item_name: r.item_name as string, option_name: (r.option_name as string | null) ?? null })),
+    total: count ?? 0,
+  };
+}

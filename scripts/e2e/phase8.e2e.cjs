@@ -1,4 +1,4 @@
-// Dev/test only. End-to-end check of PHASE 8-2 (subscription billing, mock payment mode)
+// Dev/test only. End-to-end check of PHASE 8-2/8-3 (subscription billing, mock payment mode)
 // against a running app (BASE_URL, PAYMENT_MODE unset = mock) backed by scripts/local-stack.
 //   CRON_SECRET=... node scripts/e2e/phase8.e2e.cjs [screenshotDir]
 const { chromium } = require("playwright");
@@ -50,40 +50,37 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
     await page.fill("input[name=passwordConfirm]", "abcd1234");
     await page.check("input[name=agreeTerms]");
     await page.click("button[type=submit]");
-    await page.waitForURL(`${BASE}/setup/card`);
+    await page.waitForURL(/\/dashboard/);
     return (await db.query(`select id from auth.users where email = $1`, [email])).rows[0].id;
   }
+  async function registerCard(page, card, button) {
+    await page.goto(`${BASE}/setup/card`);
+    await page.check(`input[name=card][value=${card}]`);
+    await page.click(`button[type=submit]:has-text('${button}')`);
+    await page.waitForURL(/\/billing\?notice=card_changed/);
+  }
 
-  // ── 1. Sign-up lands on the card page; the app is closed until a card is registered.
+  // ── 1. Sign-up (8-3): straight to the dashboard, 30-day trial without a card.
   const email = `seller-p8-${stamp}@example.com`;
   const uid = await signUp(a, email);
   await a.locator("text=테스트 결제 — 실제로 청구되지 않음").waitFor();
-  assert.equal((await sub(uid)).status, "incomplete");
-  await a.goto(`${BASE}/products`);
-  await a.waitForURL(`${BASE}/setup/card`);
-  const setupText = await a.textContent("main");
-  for (const s of ["30일 무료", "오늘은 결제되지 않습니다", "Basic 월 9,900원", "유료 전환 동의", "구독 해지"]) assert.ok(setupText.includes(s), `card page mentions ${s}`);
-  await shot(a, "p8-01-card-setup");
-  ok("가입 직후 카드 등록 화면으로 이동, 다른 화면 접근 차단, 테스트 결제 배너·전환 조건 안내 표시");
-
-  // ── 2. Register the normal test card → 30-day trial, encrypted billing key.
-  await a.click("button[type=submit]:has-text('무료 체험 시작')");
-  await a.waitForURL(/\/dashboard\?notice=trial_started/);
   let s = await sub(uid);
   assert.equal(s.status, "trialing");
   const trialDays = (new Date(s.trial_ends_at) - Date.now()) / 86400000;
   assert.ok(trialDays > 29.9 && trialDays <= 30, `trial ≈ 30 days (${trialDays})`);
-  assert.match(s.billing_key_encrypted, /^v1\.[\w-]+\.[\w-]+\.[\w-]+$/);
-  assert.ok(!s.billing_key_encrypted.includes("mock_bk"), "billing key stored encrypted");
-  assert.ok(s.customer_key.length >= 22 && !s.customer_key.includes(uid), "random customerKey");
-  assert.equal(s.payment_mode, "mock");
-  assert.equal((await pays(uid)).length, 0, "no charge at card registration");
-  await shot(a, "p8-02-trial-started");
-  ok("정상 테스트 카드 등록 → 30일 체험 시작, 결제 0건, 빌링키 암호화 저장, customerKey 무작위");
-
-  // ── 3. Notice 7 days before the end: e-mail + banner + consent button.
+  assert.equal(s.billing_key_encrypted, null);
+  assert.equal((await pays(uid)).length, 0);
+  await a.goto(`${BASE}/products`);
+  await a.waitForURL(`${BASE}/products`);
   await a.goto(`${BASE}/billing`);
-  assert.ok((await a.textContent("main")).includes("아직 동의하지 않음"));
+  let text = await a.textContent("main");
+  assert.ok(text.includes("카드 미등록"), "billing says no card yet");
+  assert.ok(text.includes("카드 등록 (결제되지 않습니다)"));
+  assert.ok(!text.includes("유료 전환에 동의 ("), "no consent button without a card");
+  await shot(a, "p8-01-trial-no-card");
+  ok("가입 → 카드 없이 바로 대시보드, 30일 체험 시작, 결제 0건, 모든 화면 사용 가능, 동의 버튼은 카드 등록 뒤에만");
+
+  // ── 2. Notice 7 days before the end: mail + banner ask for a card AND consent.
   await act(a, "다음 일정으로 건너뛰기", "안내 메일을 보냈습니다");
   s = await sub(uid);
   assert.ok(s.trial_notice_sent_at);
@@ -92,15 +89,34 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   let m = await mails(uid);
   assert.equal(m.length, 1);
   assert.ok(m[0].subject.includes("유료 전환 동의"));
-  for (const t of ["전환 일시", "9,900원", "결제 수단", "해지 방법", "동의하지 않으면 결제하지 않으며", "실제로 청구되지 않습니다"]) assert.ok(m[0].body_text.includes(t), `notice mail has ${t}`);
+  for (const t of ["전환 일시", "9,900원", "아직 등록된 카드가 없습니다", "카드를 등록하고 유료 전환에 동의", "해지 방법", "실제로 청구되지 않습니다"]) assert.ok(m[0].body_text.includes(t), `notice mail has ${t}`);
   await a.goto(`${BASE}/dashboard`);
-  await a.locator("text=유료 전환에 동의").first().waitFor();
-  await shot(a, "p8-03-notice-banner");
-  // Running again does not send a second notice.
+  await a.locator("[data-billing-banner] >> text=카드를 등록하고 유료 전환에 동의").waitFor();
+  await shot(a, "p8-02-notice-banner-no-card");
   await a.goto(`${BASE}/billing`);
   await act(a, "지금 결제 처리 실행", "처리할 일이 없습니다");
   assert.equal((await mails(uid)).length, 1);
-  ok("체험 종료 7일 전: 안내 메일(일시·금액·결제수단·해지방법) 1회 + 대시보드 배너, 중복 발송 없음");
+  ok("체험 종료 7일 전: 카드 등록+동의 요청 메일 1회(일시·금액·결제수단·해지방법) + 배너, 중복 발송 없음");
+
+  // ── 3. Register a card during the trial: stored encrypted, nothing charged, trial end unchanged.
+  const endBefore = s.trial_ends_at.getTime();
+  await a.goto(`${BASE}/setup/card`);
+  text = await a.textContent("main");
+  for (const t of ["지금은 결제되지 않습니다", "유료 전환 동의", "구독 해지", "Basic 월 9,900원"]) assert.ok(text.includes(t), `card page mentions ${t}`);
+  await shot(a, "p8-03-card-in-trial");
+  await registerCard(a, "ok", "새 카드 등록");
+  await a.locator("text=아직 결제되지 않았습니다").first().waitFor();
+  s = await sub(uid);
+  assert.equal(s.status, "trialing");
+  assert.equal(s.trial_ends_at.getTime(), endBefore, "trial end unchanged");
+  assert.match(s.billing_key_encrypted, /^v1\.[\w-]+\.[\w-]+\.[\w-]+$/);
+  assert.ok(!s.billing_key_encrypted.includes("mock_bk"), "billing key stored encrypted");
+  assert.ok(s.customer_key.length >= 22 && !s.customer_key.includes(uid), "random customerKey");
+  assert.equal(s.payment_mode, "mock");
+  assert.equal((await pays(uid)).length, 0, "no charge at card registration");
+  assert.ok((await a.textContent("main")).includes("아직 동의하지 않음"));
+  await a.locator("[data-billing-banner] >> text=유료 전환에 동의").waitFor();
+  ok("체험 중 카드 등록 → 결제 0건, 체험 종료일 그대로, 빌링키 암호화 저장, 이제 동의 버튼 표시");
 
   // ── 4. No consent at the end → no charge, read-only (data kept).
   await act(a, "다음 일정으로 건너뛰기", "동의가 없어 결제하지 않고");
@@ -205,11 +221,10 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   await shot(a, "p8-07-canceled");
   ok("구독 해지: 예약 → 취소 가능 → 기간 끝에 종료, 결제 없음, 빌링키 삭제, 보기만 가능");
 
-  // ── 10. Second user: consent during the trial → charged at the trial end; plan change clears consent.
+  // ── 10. Second user: card + consent during the trial → charged at the trial end; plan change clears consent.
   const b = await ctx.browser().newContext({ viewport: { width: 1366, height: 900 } }).then((c) => c.newPage());
   const uid2 = await signUp(b, `seller-p8b-${stamp}@example.com`);
-  await b.click("button[type=submit]:has-text('무료 체험 시작')");
-  await b.waitForURL(/\/dashboard/);
+  await registerCard(b, "ok", "새 카드 등록");
   await b.goto(`${BASE}/billing`);
   await act(b, "유료 전환에 동의", "유료 전환에 동의했습니다");
   assert.equal((await sub(uid2)).consent_amount, 9900);
@@ -230,6 +245,18 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   assert.equal(s.plan_id, "pro");
   assert.equal(s.pending_plan_id, "basic");
   ok("체험 중 동의 → 종료일 결제(Pro 19,900원), 체험 중 요금제 변경 시 동의 초기화, 이용 중 변경은 다음 결제일부터");
+
+  // ── 10b. Third user: never registers a card → expires at the trial end, nothing charged.
+  const c3 = await ctx.browser().newContext({ viewport: { width: 1366, height: 900 } }).then((c) => c.newPage());
+  const uid3 = await signUp(c3, `seller-p8c-${stamp}@example.com`);
+  await c3.goto(`${BASE}/billing`);
+  await act(c3, "다음 일정으로 건너뛰기", "안내 메일");
+  await act(c3, "다음 일정으로 건너뛰기", "등록된 카드가 없어 결제하지 않고");
+  assert.equal((await sub(uid3)).status, "expired");
+  assert.equal((await pays(uid3)).length, 0);
+  assert.ok((await mails(uid3)).some((x) => x.body_text.includes("등록된 카드가 없어 결제하지 않았습니다")));
+  await c3.locator("text=카드 등록하고 다시 시작").first().waitFor();
+  ok("카드 없이 체험 종료 → 결제 없이 보기만 가능, 종료 메일, '카드 등록하고 다시 시작' 안내");
 
   // ── 11. Daily endpoint: secret required; two runs at once charge only once.
   let r = await fetch(`${BASE}/api/cron/billing`);
@@ -258,7 +285,7 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
 
   await browser.close();
   await db.end();
-  console.log(`\nPHASE 8-2 E2E: ${step} checks passed`);
+  console.log(`\nPHASE 8 billing E2E: ${step} checks passed`);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 
-// Minimal home page. The full landing page (features, pricing, guide,
-// contact) is built in PHASE 8.
+// Minimal home page: the promise in three lines, the trial terms, the guide.
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col bg-navy-900 text-white">
@@ -27,8 +26,30 @@ export default function Home() {
         <p className="mt-5 max-w-xl text-navy-200">
           상품별 재고와 판매량을 한곳에서 확인하고, 언제 얼마나 발주해야 할지 추천받으세요.
         </p>
+        <ul className="mt-8 grid max-w-3xl gap-3 sm:grid-cols-3">
+          <li className="rounded-xl bg-white/5 p-4">
+            <p className="font-semibold">5분이면 결과가 보여요</p>
+            <p className="mt-1 text-sm text-navy-200">쿠팡을 연결하고 지금 재고만 적으면 &lsquo;품절 위험 상품 N개&rsquo;가 바로 나와요.</p>
+          </li>
+          <li className="rounded-xl bg-white/5 p-4">
+            <p className="font-semibold">손해를 금액으로</p>
+            <p className="mt-1 text-sm text-navy-200">&ldquo;이 상품, 품절로 약 OO원을 놓칠 수 있어요&rdquo;처럼 돈으로 알려 드려요.</p>
+          </li>
+          <li className="rounded-xl bg-white/5 p-4">
+            <p className="font-semibold">부담 없이 시작</p>
+            <p className="mt-1 text-sm text-navy-200">30일 무료 · 카드 없이 시작 · 버튼 한 번으로 언제든 해지.</p>
+          </li>
+        </ul>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/signup" className="rounded-lg bg-brand-600 px-5 py-3 font-semibold hover:bg-brand-500">
+            30일 무료로 시작하기
+          </Link>
+          <Link href="/guide" className="rounded-lg border border-white/20 px-5 py-3 font-semibold text-navy-100 hover:bg-white/5">
+            사용 가이드 보기
+          </Link>
+        </div>
         <p className="mt-3 text-sm text-navy-200/80">
-          현재 베타 개발 중입니다. 쿠팡 실제 계정 연동은 아직 제공되지 않으며 테스트 데이터로 체험할 수 있습니다.
+          현재 베타입니다. 실제 쿠팡 계정 연동은 검증 중이며, 결제는 테스트 모드로만 동작합니다(실제 청구 없음).
         </p>
       </main>
     </div>

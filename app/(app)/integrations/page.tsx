@@ -19,6 +19,7 @@ import { CoupangItemTable } from "@/components/integrations/coupang-item-table";
 import { PurgeTestDataForm } from "@/components/integrations/purge-test-data-form";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -204,6 +205,16 @@ export default async function IntegrationsPage(props: PageProps<"/integrations">
               주문은 최근 30일치를 불러오고, 연결된 상품의 재고에 한 번만 반영합니다. 상품을 등록하기 전에 들어온 주문은 재고에서 빼지 않고 판매량 통계에만 씁니다.
             </p>
             {!connected && <p className="text-xs text-navy-500">연결 상태가 &lsquo;연결 성공&rsquo;일 때 사용할 수 있습니다.</p>}
+            {counts.unlinked > 0 && (
+              <div className="rounded-lg border border-brand-500/30 bg-brand-50 p-3 text-sm">
+                <p className="text-navy-800">
+                  아직 내 상품과 연결 안 된 쿠팡 옵션이 <strong>{formatNumber(counts.unlinked)}개</strong> 있어요.
+                </p>
+                <ButtonLink href="/integrations/bulk" className="mt-2">
+                  3. 상품 한 번에 만들기
+                </ButtonLink>
+              </div>
+            )}
           </div>
           <div className="lg:col-span-2">
             <h3 className="mb-2 text-sm font-semibold text-navy-500">최근 동기화 기록</h3>
