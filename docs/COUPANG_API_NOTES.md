@@ -100,3 +100,40 @@
 - 실제 응답 JSON에서 줄 구분 키, 숫자 필드의 실제 타입
 - 연동업체 방식에서 판매자별 키를 어떻게 받는지 (판매자가 키를 직접 입력해 주는지 등)
 - 호출 제한의 실제 수치
+
+## 7. 로켓그로스 · 로켓배송 (2026-12-09 확인) — 설문에서 두 방식 판매자가 나와서 조사
+출처: 쿠팡 개발자 센터 API 목록 https://developers.coupang.com/ko/api (Rocket Growth 그룹, 8개 엔드포인트)
+
+### 로켓그로스 재고 — ✅
+- 문서: "로켓창고 재고 API" https://developers.coupang.com/ko/api/rocket-growth/rg-inventory-api?market=KR
+- `GET /v2/providers/rg_open_api/apis/api/v1/vendors/{vendorId}/rg/inventory/summaries`
+  > "쿠팡의 국내 로켓 물류센터(Local Korean Rocket Warehouses)에 있는 상품의 재고 정보를 프로그램 연동을 통해 조회"
+- Query: `vendorItemId`(선택, 주면 그 옵션만), `nextToken`(페이지).
+- 응답(옵션마다): `vendorItemId`, `externalSkuId`, `inventoryDetails.totalOrderableQuantity`(주문 가능 수량),
+  `salesCountMap.SALES_COUNT_LAST_THIRTY_DAYS`(최근 30일 판매 수량), `nextToken`.
+- 제한: > "API 호출 빈도는 분당 50회 이하로 제한" (초과 시 429).
+- 의미: 우리 계산에 필요한 두 값(현재 재고, 30일 판매량)을 쿠팡이 바로 줌 → 판매자가 재고를 손으로 적을 필요가 없음.
+
+### 로켓그로스 주문 — ✅
+- 목록: https://developers.coupang.com/ko/api/rocket-growth/rg-order-apilist-query?market=KR
+  `GET /v2/providers/rg_open_api/apis/api/v1/vendors/{vendorId}/rg/orders`
+  - Query: `paidDateFrom`, `paidDateTo` (`yyyymmdd`, > "최대 30일까지 조회 가능"), `nextToken`.
+  - 응답: `orderId`, `paidAt`(타임스탬프), `orderItems[]`(`vendorItemId`, `productName`, `salesQuantity`, `unitSalesPrice`, `currency`).
+  - > "Order API는 [출고일] 이후의 주문을 지원합니다. 이 인터페이스는 분당 50회 호출로 제한됩니다."
+- 단건: `GET .../rg/order/{orderId}` (같은 그룹).
+- 판매자배송의 발주서(ordersheets) API와 **다른 API**임.
+
+### 로켓그로스 상품 — ✅ (목록만 확인)
+- 상품 목록/조회는 기존 `seller_api` 경로(`/v2/providers/seller_api/apis/api/v1/marketplace/seller-products`)를 씀.
+
+### ⚠️ 아직 모르는 것
+- 인증: 같은 `api-gateway.coupang.com` 경로지만, 페이지에 "WING 키·HMAC 동일"이라는 문장은 없음 → 실제 키로 확인 필요.
+- 고정 IP 요건이 로켓그로스 API에도 똑같이 적용되는지 (같은 게이트웨이라 그럴 가능성이 높지만 문서 문장 없음).
+- `externalSkuId`가 판매자가 언제 정하는 값인지.
+
+### 로켓배송(공급사) — ⚠️ 문서에 없음
+- 개발자 센터 API 목록(상품·카테고리·브랜드·배송/주문·반품·교환·프로모션·물류·고객문의·정산·CGF·Rocket Growth)에
+  로켓배송 공급사(서플라이어 허브) 발주 API는 **없음**. 다른 곳에 있는지는 확인하지 못함 → "없다"고 단정하지 않음.
+
+### 참고 (언론 보도, 공식 문서 아님)
+- 로켓그로스가 2027년부터 연간 계약제로 바뀌고 판매자·상품을 선별한다는 보도: https://byline.network/2026/11/26_2983717/
