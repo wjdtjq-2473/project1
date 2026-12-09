@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ForecastBadge } from "@/components/inventory/forecast-badge";
+import { SpikeBadge } from "@/components/inventory/spike-badge";
 import type { Forecast } from "@/lib/data/inventory";
 import { formatNumber } from "@/lib/format";
 import { fmtCover, fmtDaily, fmtUnits } from "@/lib/inventory/format";
@@ -41,7 +42,12 @@ export function ForecastTable({ products, forecasts }: { products: Product[]; fo
                   <td className="px-3 py-3 text-right tabular-nums text-navy-700">{fmtDaily(f)}</td>
                   <td className="px-3 py-3 text-right tabular-nums text-navy-700">{fmtCover(f)}</td>
                   <td className="px-3 py-3 text-right tabular-nums text-navy-700">{fmtUnits(f?.recommendedQty)}</td>
-                  <td className="px-4 py-3">{f && <ForecastBadge status={f.status} />}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1">
+                      {f && <ForecastBadge status={f.status} />}
+                      {f?.spike && <SpikeBadge spike={f.spike} />}
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -63,7 +69,10 @@ export function ForecastTable({ products, forecasts }: { products: Product[]; fo
                       <span className="font-mono">{p.sku}</span>
                     </p>
                   </div>
-                  {f && <ForecastBadge status={f.status} />}
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    {f && <ForecastBadge status={f.status} />}
+                    {f?.spike && <SpikeBadge spike={f.spike} />}
+                  </div>
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div>

@@ -3,7 +3,11 @@
  * filters by status and sorts by urgency.
  */
 import { estimateStockoutLoss, type InventoryMetrics, type InventoryStatus, type StockoutLoss } from "@/lib/inventory/calc";
+import type { SalesSpike } from "@/lib/inventory/spike";
 import type { Product } from "@/lib/products/types";
+
+/** Forecast plus the PHASE 9 sales spike, when the caller has it. */
+export type ReorderForecast = InventoryMetrics & { spike?: SalesSpike | null };
 
 export type ReorderFilter = "needed" | "with_caution" | "all";
 
@@ -15,7 +19,7 @@ export const REORDER_FILTERS: { value: ReorderFilter; label: string }[] = [
 
 export type ReorderRow = {
   product: Product;
-  forecast: InventoryMetrics;
+  forecast: ReorderForecast;
   /** unit_cost × recommended quantity; null if either is unknown. */
   estimatedCost: number | null;
   /** Sales a stock-out may cost if ordered today; null without enough sales data. */
@@ -61,7 +65,7 @@ export function lossOf(product: Product, forecast: InventoryMetrics): StockoutLo
  */
 export function buildReorderRows(
   products: Product[],
-  forecasts: Map<string, InventoryMetrics>,
+  forecasts: Map<string, ReorderForecast>,
   filter: ReorderFilter,
 ): ReorderRow[] {
   const allowed = new Set(INCLUDED[filter]);

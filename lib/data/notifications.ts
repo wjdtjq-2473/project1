@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type EmailLog = {
   id: string;
-  kind: "stock_alert" | "test";
+  kind: "stock_alert" | "test" | "billing" | "sales_spike";
   mode: "mock" | "resend";
   to_email: string;
   subject: string;
@@ -19,7 +19,7 @@ export async function getMyNotificationSettings(userId: string): Promise<Notific
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("notification_settings")
-    .select("email_enabled, notify_stockout, notify_reorder, recipient_email")
+    .select("email_enabled, notify_stockout, notify_reorder, notify_spike, recipient_email")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw new Error("NOTIFICATION_SETTINGS_LOAD_FAILED");

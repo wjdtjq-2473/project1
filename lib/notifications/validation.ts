@@ -10,6 +10,7 @@ export const notificationSettingsSchema = z.object({
   emailEnabled: checkbox,
   notifyStockout: checkbox,
   notifyReorder: checkbox,
+  notifySpike: checkbox,
   // Empty = use the account e-mail.
   recipientEmail: z
     .string()

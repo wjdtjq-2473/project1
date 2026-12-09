@@ -73,6 +73,7 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   await a.goto(`${BASE}/products`);
   await a.waitForURL(`${BASE}/products`);
   await a.goto(`${BASE}/billing`);
+  await a.locator("main >> text=결제 내역").first().waitFor();
   let text = await a.textContent("main");
   assert.ok(text.includes("카드 미등록"), "billing says no card yet");
   assert.ok(text.includes("카드 등록 (결제되지 않습니다)"));
@@ -94,6 +95,7 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   await a.locator("[data-billing-banner] >> text=카드를 등록하고 유료 전환에 동의").waitFor();
   await shot(a, "p8-02-notice-banner-no-card");
   await a.goto(`${BASE}/billing`);
+  await a.locator("main >> text=결제 내역").first().waitFor();
   await act(a, "지금 결제 처리 실행", "처리할 일이 없습니다");
   assert.equal((await mails(uid)).length, 1);
   ok("체험 종료 7일 전: 카드 등록+동의 요청 메일 1회(일시·금액·결제수단·해지방법) + 배너, 중복 발송 없음");
@@ -136,6 +138,7 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
 
   // ── 5. Consent later → charged now and reactivated.
   await a.goto(`${BASE}/billing`);
+  await a.locator("main >> text=결제 내역").first().waitFor();
   await act(a, "동의하고 다시 시작", "결제가 완료되어");
   s = await sub(uid);
   assert.equal(s.status, "active");
@@ -226,6 +229,7 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   const uid2 = await signUp(b, `seller-p8b-${stamp}@example.com`);
   await registerCard(b, "ok", "새 카드 등록");
   await b.goto(`${BASE}/billing`);
+  await b.locator("main >> text=결제 내역").first().waitFor();
   await act(b, "유료 전환에 동의", "유료 전환에 동의했습니다");
   assert.equal((await sub(uid2)).consent_amount, 9900);
   await act(b, "Pro로 변경", "금액이 달라져 유료 전환 동의를 다시");
@@ -250,6 +254,7 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${
   const c3 = await ctx.browser().newContext({ viewport: { width: 1366, height: 900 } }).then((c) => c.newPage());
   const uid3 = await signUp(c3, `seller-p8c-${stamp}@example.com`);
   await c3.goto(`${BASE}/billing`);
+  await c3.locator("main >> text=결제 내역").first().waitFor();
   await act(c3, "다음 일정으로 건너뛰기", "안내 메일");
   await act(c3, "다음 일정으로 건너뛰기", "등록된 카드가 없어 결제하지 않고");
   assert.equal((await sub(uid3)).status, "expired");

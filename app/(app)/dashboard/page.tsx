@@ -12,6 +12,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getMyPlan, getMyProfile } from "@/lib/data/account";
 import { OnboardingChecklist, type OnboardingStep } from "@/components/dashboard/onboarding-checklist";
 import { RiskCard } from "@/components/dashboard/risk-card";
+import { SpikeCard } from "@/components/dashboard/spike-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { ForecastBadge } from "@/components/inventory/forecast-badge";
 import { KeyExpiryAlert } from "@/components/integrations/key-expiry";
@@ -65,6 +66,13 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
     .map((p) => ({ product: p, forecast: forecasts.get(p.id)! }))
     .filter(({ forecast }) => forecast.status === "reorder" || forecast.status === "stockout")
     .sort((a, b) => (b.forecast.recommendedQty ?? 0) - (a.forecast.recommendedQty ?? 0));
+  // PHASE 9: biggest jump first ("barely sold before" counts as the biggest).
+  const spiking = summary.activeProducts
+    .flatMap((p) => {
+      const spike = forecasts.get(p.id)?.spike;
+      return spike ? [{ product: p, spike }] : [];
+    })
+    .sort((a, b) => (b.spike.ratio ?? Infinity) - (a.spike.ratio ?? Infinity));
   const hasAnySales = dailySales.some((d) => d.units > 0);
   const coupangStatus = INTEGRATION_STATUS[integration?.status ?? "disconnected"];
 
@@ -120,7 +128,8 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
       </div>
 
       {showChecklist && <OnboardingChecklist steps={steps} />}
-      {summary.productCount > 0 && <RiskCard hasSalesData={hasSalesData} atRisk={needsOrder.length} lostRevenue={lostRevenue} missingPrice={missingPrice} />}
+      {summary.productCount > 0 && <RiskCard hasSalesData={hasSalesData} atRisk={needsOrder.length} lostRevenue={lostRevenue} missingPrice={missingPrice} spiking={spiking.length} />}
+      <SpikeCard rows={spiking} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="전체 상품" value={`${formatNumber(summary.productCount)}개`} icon={<Package className="h-4 w-4" />} hint={`판매중 ${formatNumber(summary.activeCount)}개`} />

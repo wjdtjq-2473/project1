@@ -14,6 +14,8 @@ export type NotificationSettings = {
   email_enabled: boolean;
   notify_stockout: boolean;
   notify_reorder: boolean;
+  /** PHASE 9: sales spike alert. */
+  notify_spike: boolean;
   recipient_email: string | null;
 };
 
@@ -21,6 +23,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   email_enabled: true,
   notify_stockout: true,
   notify_reorder: true,
+  notify_spike: true,
   recipient_email: null,
 };
 
@@ -61,7 +64,7 @@ export function escapeHtml(s: string): string {
 }
 
 /** Strip line breaks so a product name cannot break the subject line. */
-function oneLine(s: string): string {
+export function oneLine(s: string): string {
   return s.replace(/[\r\n\t]+/g, " ").trim();
 }
 

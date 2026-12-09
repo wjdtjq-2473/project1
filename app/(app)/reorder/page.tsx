@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardCheck, Download } from "lucide-react";
 import { ForecastBadge } from "@/components/inventory/forecast-badge";
+import { SpikeBadge } from "@/components/inventory/spike-badge";
 import { LossCell } from "@/components/inventory/loss-cell";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -129,7 +130,10 @@ export default async function ReorderPage(props: PageProps<"/reorder">) {
                       </p>
                     </td>
                     <td className="px-3 py-3">
-                      <ForecastBadge status={f.status} />
+                      <div className="flex flex-wrap gap-1">
+                        <ForecastBadge status={f.status} />
+                        {f.spike && <SpikeBadge spike={f.spike} />}
+                      </div>
                     </td>
                     <td className="px-3 py-3 text-right font-semibold tabular-nums">{formatNumber(p.current_stock)}</td>
                     <td className="px-3 py-3 text-right tabular-nums text-navy-700">{fmtDaily(f)}</td>

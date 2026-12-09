@@ -11,8 +11,11 @@ export function RiskCard({
   atRisk,
   lostRevenue,
   missingPrice,
+  spiking = 0,
 }: {
   hasSalesData: boolean;
+  /** PHASE 9: products whose sales jumped; the 30-day view may be too calm for them. */
+  spiking?: number;
   atRisk: number;
   lostRevenue: number;
   missingPrice: number;
@@ -32,6 +35,11 @@ export function RiskCard({
         <div>
           <h2 className="text-lg font-bold text-emerald-900">지금은 품절 위험 상품이 없어요</h2>
           <p className="text-sm text-emerald-800">최근 30일 판매 속도로 보면, 지금 재고로 다음 입고까지 버틸 수 있어요.</p>
+          {spiking > 0 && (
+            <p data-risk-spike-note className="mt-1 text-sm font-semibold text-orange-800">
+              단, 최근 판매가 급증한 상품 {formatNumber(spiking)}개는 아래에서 따로 확인해 주세요. 지금 속도가 이어지면 더 빨리 떨어질 수 있어요.
+            </p>
+          )}
         </div>
       </section>
     );

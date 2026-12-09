@@ -42,7 +42,7 @@ export default async function InventoryPage(props: PageProps<"/inventory">) {
         </div>
       )}
       <p className="mb-3 text-xs text-navy-500">
-        &lsquo;데이터 부족&rsquo;: 판매 기록이 {MIN_HISTORY_DAYS}일 미만이거나 최근 30일 판매가 없는 상품입니다. 추천 발주량 = 하루 평균 × (리드타임 + 7일) + 안전 재고 − 현재 재고
+        &lsquo;데이터 부족&rsquo;: 판매 기록이 {MIN_HISTORY_DAYS}일 미만이거나 최근 30일 판매가 없는 상품입니다. 추천 발주량 = 하루 평균 × (리드타임 + 7일) + 안전 재고 − 현재 재고. &lsquo;급증&rsquo;: 최근 3일 판매가 평소의 2배 이상(3일 동안 5개 이상)인 상품입니다.
       </p>
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">

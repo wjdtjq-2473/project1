@@ -163,10 +163,11 @@ describe("resend mailer", () => {
 
 describe("notificationSettingsSchema", () => {
   it("checkboxes: 'on' is true, missing is false", () => {
-    expect(notificationSettingsSchema.parse({ emailEnabled: "on", notifyStockout: "on" })).toEqual({
+    expect(notificationSettingsSchema.parse({ emailEnabled: "on", notifyStockout: "on", notifySpike: "on" })).toEqual({
       emailEnabled: true,
       notifyStockout: true,
       notifyReorder: false,
+      notifySpike: true,
       recipientEmail: "",
     });
   });

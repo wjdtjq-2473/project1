@@ -14,6 +14,16 @@ const KST_OFFSET_MS = 9 * 3_600_000;
 // Average orders per day for each mock option (by index in MOCK_PRODUCTS).
 const DAILY_RATE = [1.6, 1.1, 0.7, 0.9, 0.4, 0.25];
 
+/**
+ * Test seller whose first option sells 4× faster in the last 3 days plus
+ * today (relative to "now"), to try the PHASE 9 sales spike alert. Other
+ * sellers are unchanged. Because the spike follows "now", a later sync of
+ * this seller may not reproduce the same orders; it is for trying only.
+ */
+export const MOCK_VENDOR_SPIKE = "MOCK-SPIKE";
+const SPIKE_MULTIPLIER = 4;
+const SPIKE_DAYS = 3;
+
 function hash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
@@ -70,6 +80,7 @@ function kstDayStart(ms: number) {
 export function generateMockOrders(vendorId: string, range: OrderRange, now: Date = new Date()): ProviderOrder[] {
   const orders: ProviderOrder[] = [];
   const end = Math.min(range.to.getTime(), now.getTime());
+  const spikeFrom = vendorId === MOCK_VENDOR_SPIKE ? kstDayStart(now.getTime()) - SPIKE_DAYS * DAY_MS : Infinity;
 
   for (let day = kstDayStart(range.from.getTime()); day < end; day += DAY_MS) {
     const key = kstDayKey(day);
@@ -77,7 +88,7 @@ export function generateMockOrders(vendorId: string, range: OrderRange, now: Dat
     let n = 0;
     MOCK_PRODUCTS.forEach((product, index) => {
       // Number of orders this day: rate split into whole + fractional chance.
-      const rate = DAILY_RATE[index] ?? 0.3;
+      const rate = (DAILY_RATE[index] ?? 0.3) * (index === 0 && day >= spikeFrom ? SPIKE_MULTIPLIER : 1);
       const count = Math.floor(rate) + (next() < rate - Math.floor(rate) ? 1 : 0);
       for (let k = 0; k < count; k++) {
         const orderedAt = day + Math.floor(next() * DAY_MS);

@@ -177,7 +177,7 @@ const won = (s) => Number(String(s).replace(/[^\d]/g, ""));
   }
   if (process.env.SKIP_GUIDE_IMAGES !== "1") {
     const imgs = await guest.$$eval("main img", (els) => els.map((e) => e.getAttribute("src")));
-    assert.equal(imgs.length, 10);
+    assert.equal(imgs.length, 11);
     for (const src of imgs) {
       const r = await guest.request.get(new URL(src, BASE).toString());
       assert.equal(r.status(), 200, `image ${src}`);
@@ -187,7 +187,7 @@ const won = (s) => Number(String(s).replace(/[^\d]/g, ""));
   assert.equal(await guest.locator("header.guide-noprint").isVisible(), false, "header hidden when printing");
   await guest.emulateMedia({ media: "screen" });
   await guest.screenshot({ path: SHOTS ? `${SHOTS}/p83-05-guide.png` : "/dev/null" }).catch(() => {});
-  ok("사용 가이드(/guide): 로그인 없이 열림, 13개 장·핵심 안내 포함, 그림 10장 로드, 인쇄 시 머리말 숨김");
+  ok("사용 가이드(/guide): 로그인 없이 열림, 13개 장·핵심 안내 포함, 그림 11장 로드, 인쇄 시 머리말 숨김");
 
   assert.deepEqual(errors, []);
   ok("브라우저 오류 없음");

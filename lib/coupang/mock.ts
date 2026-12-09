@@ -9,6 +9,8 @@ import type { CoupangCredentials, CoupangProvider, ProviderProductItem } from ".
  * To try the error states, use these Vendor IDs:
  *   MOCK-AUTH-ERROR → authentication error
  *   MOCK-API-ERROR  → API (server) error
+ *   MOCK-SPIKE      → normal data, but one option's sales jump in the last
+ *                     3 days (to try the sales spike alert)
  */
 export const MOCK_VENDOR_AUTH_ERROR = "MOCK-AUTH-ERROR";
 export const MOCK_VENDOR_API_ERROR = "MOCK-API-ERROR";

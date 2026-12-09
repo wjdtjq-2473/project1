@@ -42,6 +42,7 @@ export async function saveNotificationSettingsAction(_prev: FormState, formData:
     email_enabled: d.emailEnabled,
     notify_stockout: d.notifyStockout,
     notify_reorder: d.notifyReorder,
+    notify_spike: d.notifySpike,
     recipient_email: d.recipientEmail || null,
   };
   // RLS: a user can only update / insert their own row. Update first; the

@@ -11,7 +11,7 @@ import type { NotificationSettings } from "@/lib/notifications/stock-alert";
 function Check({ name, label, hint, defaultChecked }: { name: string; label: string; hint: string; defaultChecked: boolean }) {
   return (
     <label className="flex items-start gap-3">
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-1 h-4 w-4 rounded border-navy-200" />
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-1 h-4 w-4 shrink-0 rounded border-navy-200" />
       <span>
         <span className="block text-sm font-medium">{label}</span>
         <span className="block text-xs text-navy-500">{hint}</span>
@@ -49,6 +49,12 @@ export function NotificationForm({ settings, accountEmail }: { settings: Notific
             label="발주 필요"
             hint="판매 속도로 계산한 발주 시점에 도달하면 알려 드립니다."
             defaultChecked={checked("notifyReorder", settings.notify_reorder)}
+          />
+          <Check
+            name="notifySpike"
+            label="판매 급증"
+            hint="최근 3일 판매가 평소의 2배 이상으로 늘면 알려 드립니다. 급증이 시작될 때 한 번만 보냅니다."
+            defaultChecked={checked("notifySpike", settings.notify_spike)}
           />
         </div>
         <Field

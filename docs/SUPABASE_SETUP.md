@@ -83,6 +83,10 @@ StockPilot의 모든 고객 데이터가 여기에 저장됩니다. 무료 요�
 | `20261211000001_phase7_5_stock_alert_email.sql` | PHASE 7.5 (재고 부족 이메일 알림) | ✅ 실행함 |
 | `20261212000001_phase8_subscription_billing.sql` | PHASE 8-2 (구독 결제 · 테스트 모드) | ✅ 실행함 |
 | `20261213000001_phase8_3_trial_without_card_sale_price.sql` | PHASE 8-3 (카드 없이 체험 시작 · 판매가) | ✅ 실행함 |
+| `20261214000001_phase9_sales_spike_alert.sql` | PHASE 9 (판매 급증 알림) | ⏳ 아직 |
+
+> PHASE 9 마이그레이션은 알림 설정에 '판매 급증'(기본 켜짐)을 더하고, 급증 알림을 한 번만 보내기 위한 표(`sales_spike_state`)와
+> 서버 전용 함수(`mark_sales_spikes`)를 만듭니다. 실행하기 전에는 설정 화면과 알림이 오류를 냅니다.
 
 > PHASE 8-3 마이그레이션은 가입하면 바로 30일 체험을 시작하게 바꾸고(카드 없음), 카드 등록 단계에서 멈춰 있던
 > 계정(`incomplete`)은 실행한 날부터 30일 체험으로 바꿉니다. 상품에 `sale_price`(판매가, 선택) 칸을 더합니다.
