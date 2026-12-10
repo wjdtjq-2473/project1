@@ -28,4 +28,5 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL,
 
 ## 문서
 - [아키텍처와 결정 사항](docs/ARCHITECTURE.md)
+- [실제 쿠팡 연결 시험 안내서](docs/LIVE_TEST_GUIDE.md)
 - 사용 가이드(판매자용): 앱의 `/guide` 화면 (그림 다시 만들기: `node scripts/e2e/phase8_3.e2e.cjs <임시폴더> public/guide`)
